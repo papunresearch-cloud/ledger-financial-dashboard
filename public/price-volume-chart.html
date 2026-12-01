@@ -1,0 +1,3388 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Price-Volume Chart Studio — Ledger Desktop Style</title>
+  <style>
+    /* =========================================================
+       CSS VARIABLES: DARK & BRIGHT HIGH-CONTRAST THEMES (LEDGER-DESKTOP)
+       ========================================================= */
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-base: #06090f;
+      --card-bg: #0b101b;
+      --sub-bg: #080d16;
+      --slim-bg: #030509;
+      --main-ribbon-bg: #0c1322;
+      --border: #1e293b;
+      --border-bright: #334155;
+      --axis-text: #f8fafc;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --crosshair: rgba(255, 255, 255, 0.22);
+      --grid: rgba(148, 163, 184, 0.08);
+      --pill-bg: #1e293b;
+      --pill-text: #f8fafc;
+
+      --color-price: #00f0ff;
+      --bull-color: #00e676;
+      --bear-color: #ff1744;
+
+      /* Parameter Accent Colors */
+      --c-vol: #3b82f6;
+      --c-dlyvol: #00ff66;
+      --c-trades: #a855f7;
+      --c-dlypct: #2dd4bf;
+      --c-traderatio: #f59e0b;
+
+      /* Profiles */
+      --vpvr-color: rgba(56, 189, 248, 0.30);
+      --vpvr-border: rgba(56, 189, 248, 0.78);
+      --dvpvr-color: rgba(0, 255, 102, 0.42);
+
+      /* Statistical SD & Quartile Lines */
+      --sd-ma: #00e5ff;
+      --sd-plus: #ff1744;
+      --sd-minus: #00ff66;
+      --q1-color: #00ff88;
+      --q2-color: #00ffff;
+      --q3-color: #ff1744;
+      --mn-color: #33ccff;
+    }
+
+    :root[data-theme="bright"] {
+      color-scheme: light;
+      --bg-base: #f1f5f9;
+      --card-bg: #ffffff;
+      --sub-bg: #f8fafc;
+      --slim-bg: #e2e8f0;
+      --main-ribbon-bg: #ffffff;
+      --border: #94a3b8;
+      --border-bright: #64748b;
+      --axis-text: #090d16;
+      --text: #090d16;
+      --muted: #334155;
+      --crosshair: rgba(15, 23, 42, 0.22);
+      --grid: rgba(15, 23, 42, 0.07);
+      --pill-bg: #0f172a;
+      --pill-text: #ffffff;
+
+      --color-price: #0284c7;
+      --bull-color: #059669;
+      --bear-color: #dc2626;
+
+      --c-vol: #1d4ed8;
+      --c-dlyvol: #15803d;
+      --c-trades: #6b21a8;
+      --c-dlypct: #0d9488;
+      --c-traderatio: #b45309;
+
+      --vpvr-color: rgba(2, 132, 199, 0.22);
+      --vpvr-border: rgba(2, 132, 199, 0.78);
+      --dvpvr-color: rgba(21, 128, 61, 0.35);
+
+      --sd-ma: #0066ff;
+      --sd-plus: #ff0000;
+      --sd-minus: #00c853;
+      --q1-color: #00c853;
+      --q2-color: #0080ff;
+      --q3-color: #ff0000;
+      --mn-color: #0055ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      display: none;
+      -webkit-appearance: none;
+    }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-base);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* 1. TOP SLIM RIBBON (IDENTICAL TO LEDGER-DESKTOP) */
+    .top-slim-ribbon {
+      height: 26px;
+      background: var(--slim-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      gap: 14px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .top-slim-ribbon::-webkit-scrollbar { display: none; }
+    .slim-item { display: inline-flex; align-items: center; gap: 4px; }
+    .slim-val { font-weight: 800; color: var(--text); }
+    .slim-badge-current {
+      background: rgba(37, 99, 235, 0.18);
+      border: 1px solid rgba(37, 99, 235, 0.45);
+      color: #38bdf8;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    /* 2. MAIN RIBBON (CLEAN, UNCLUTTERED) */
+    .main-ribbon {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--main-ribbon-bg);
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+    .script-title-box {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .script-meta-line {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      padding-left: 6px;
+      border-left: 1px solid var(--border);
+    }
+    .script-meta-line b { color: var(--text); }
+    .script-name {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: var(--text);
+    }
+    .script-mode-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--color-price);
+    }
+
+    .main-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-action, .select-timespan {
+      background: var(--sub-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-action:hover:not(:disabled), .select-timespan:hover {
+      border-color: var(--color-price);
+      background: var(--card-bg);
+    }
+    .btn-action:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-file-primary {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: #10b981;
+      color: #10b981;
+    }
+    .btn-chart-primary {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: #3b82f6;
+      color: #60a5fa;
+    }
+    [data-theme="bright"] .btn-chart-primary { color: #1d4ed8; }
+
+    /* 3. CHARTS STACK CONTAINER (LEDGER-DESKTOP EXACT STYLE) */
+    .chart-stack {
+      width: 100%;
+      flex: 1 1 0;
+      min-height: 0;
+      background: var(--bg-base);
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding: 4px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      position: relative;
+    }
+
+    .window-card {
+      position: relative;
+      background: var(--sub-bg);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    #mw-price-card {
+      min-height: 140px;
+    }
+
+    .border-price { border-color: var(--color-price); }
+    .border-vol { border-color: var(--c-vol); }
+    .border-dlyvol { border-color: var(--c-dlyvol); }
+    .border-trades { border-color: var(--c-trades); }
+    .border-dlypct { border-color: var(--c-dlypct); }
+    .border-traderatio { border-color: var(--c-traderatio); }
+
+    #subwindows-container {
+      display: flex;
+      flex-direction: column;
+      flex: 0 0 auto;
+      overflow: visible;
+      padding-bottom: 16px;
+    }
+    #subwindows-container .window-card {
+      min-height: 82px;
+      flex-shrink: 0;
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Window Header Pill (Top-Left) */
+    .window-header {
+      position: absolute;
+      top: 6px;
+      left: 10px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+    #mw-price-card .window-header {
+      top: 26px;
+    }
+    .window-card:not(#mw-price-card) > .window-header {
+      top: 3px;
+      padding: 1px 6px;
+      font-size: 9.5px;
+      gap: 6px;
+    }
+    .param-clickable-title {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .param-clickable-title:hover { opacity: 0.8; }
+
+    .btn-win-tool {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .btn-win-tool:hover { background: var(--slim-bg); color: var(--text); border-color: var(--border); }
+
+    /* Small Red Cross at Rightmost of Subplot */
+    .btn-close-sub {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      z-index: 28;
+      width: 16px;
+      height: 16px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      color: #ef4444;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.75;
+      transition: all 0.15s ease;
+      line-height: 1;
+      padding: 0;
+    }
+    .btn-close-sub:hover {
+      background: #ef4444;
+      color: #ffffff;
+      opacity: 1;
+      border-color: #ef4444;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
+      transform: scale(1.08);
+    }
+
+    /* Horizontal Splitters */
+    .pane-splitter {
+      height: 6px;
+      width: 100%;
+      cursor: row-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .splitter-pill {
+      width: 34px;
+      height: 2.5px;
+      background: var(--border);
+      border-radius: 2px;
+    }
+    .pane-splitter:hover .splitter-pill { background: var(--color-price); width: 50px; }
+
+    /* MODALS */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(3px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-bright);
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      width: 100%;
+      max-width: 540px;
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-card.wide { max-width: 720px; }
+
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--sub-bg);
+    }
+    .modal-title { font-size: 14px; font-weight: 800; }
+    .modal-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .modal-foot {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--sub-bg);
+    }
+
+    .form-box {
+      background: var(--sub-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .form-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .row-gap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* 3-Way Segmented Selector inside FILE popup */
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--card-bg);
+      border: 1px solid var(--border-bright);
+      border-radius: 7px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .seg-btn.active {
+      background: var(--color-price);
+      color: #03101c;
+    }
+    [data-theme="bright"] .seg-btn.active { color: #ffffff; }
+
+    .btn-nse { border-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.12); }
+    .btn-bse { border-color: #f59e0b; color: #fbbf24; background: rgba(245, 158, 11, 0.12); }
+    [data-theme="bright"] .btn-nse { color: #0369a1; }
+    [data-theme="bright"] .btn-bse { color: #b45309; }
+
+    .btn-merge {
+      background: #059669;
+      border-color: #34d399;
+      color: #ffffff;
+    }
+    .btn-merge:hover:not(:disabled) { background: #047857; }
+
+    .file-pill {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--card-bg);
+      border: 1px dashed var(--border-bright);
+      border-radius: 5px;
+      padding: 4px 8px;
+      flex: 1;
+      min-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-pill.loaded { color: #10b981; border-style: solid; border-color: #10b981; }
+
+    .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .type-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-bright);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .type-card.selected {
+      border-color: var(--color-price);
+      background: rgba(0, 240, 255, 0.14);
+      color: var(--color-price);
+    }
+
+    .err-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 11px; }
+    .err-table th, .err-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .err-table th { background: var(--sub-bg); color: var(--muted); position: sticky; top: 0; }
+    .badge-err { background: rgba(239, 68, 68, 0.18); color: #f87171; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
+    .badge-ok { background: rgba(16, 185, 129, 0.18); color: #34d399; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
+
+    .sub-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: var(--sub-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      pointer-events: none;
+      text-align: center;
+      padding: 20px;
+      font-size: 12.5px;
+    }
+
+    /* 100% RESPONSIVE MOBILE CSS RULES (MATCHING LEDGER-DESKTOP) */
+    @media (max-width: 768px) {
+      .top-slim-ribbon { height: 24px; padding: 0 8px; font-size: 10px; gap: 8px; }
+      .main-ribbon { padding: 6px 8px; gap: 6px; }
+      .script-title-box { width: 100%; justify-content: space-between; }
+      .script-name { font-size: 13px; }
+      .main-actions {
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+      .main-actions::-webkit-scrollbar { display: none; }
+      .btn-action, .select-timespan { padding: 4px 8px; font-size: 10.5px; }
+      .chart-stack { padding: 2px; }
+      .window-card { border-width: 1.5px; border-radius: 4px; }
+      .window-header { top: 4px !important; left: 6px !important; padding: 1px 5px !important; font-size: 9px !important; }
+      .seg-group { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- 1. TOP SLIM RIBBON -->
+  <div class="top-slim-ribbon">
+    <span class="slim-badge-current">● CURRENT</span>
+    <span class="slim-item">📅 <span class="slim-val" id="sr-date">--</span></span>
+    <span class="slim-item">O: <span class="slim-val" id="sr-open">--</span></span>
+    <span class="slim-item">H: <span class="slim-val" id="sr-high">--</span></span>
+    <span class="slim-item">L: <span class="slim-val" id="sr-low">--</span></span>
+    <span class="slim-item">C: <span class="slim-val" id="sr-close" style="color:var(--color-price);">--</span></span>
+    <span class="slim-item">Vol: <span class="slim-val" id="sr-vol">--</span></span>
+    <span class="slim-item">Dly: <span class="slim-val" id="sr-dly">--</span></span>
+    <span class="slim-item">Dly%: <span class="slim-val" id="sr-dlypct">--</span></span>
+    <span class="slim-item">Trades: <span class="slim-val" id="sr-trades">--</span></span>
+    <span class="slim-item">TR: <span class="slim-val" id="sr-tr">--</span></span>
+  </div>
+
+  <!-- 2. CLEAN MAIN RIBBON -->
+  <div class="main-ribbon">
+    <div class="script-title-box">
+      <span class="script-name" id="chart-symbol-label">NO DATA LOADED</span>
+      <span class="script-mode-badge" id="chart-mode-label">NSE + BSE</span>
+      <span class="script-mode-badge" id="adj-active-badge" style="display:none;background:rgba(245,158,11,0.16);border-color:#f59e0b;color:#fbbf24;">ADJ ON</span>
+      <span class="script-meta-line" id="script-meta-line">Start: <b>--</b> | End: <b>--</b> | Days: <b>0</b></span>
+    </div>
+
+    <div class="main-actions">
+      <button class="btn-action btn-file-primary" onclick="openFileModal()" title="Open File Operations (NSE/BSE Download, Browse, Merge & Load)">
+        📁 FILE
+      </button>
+
+      <button class="btn-action btn-chart-primary" onclick="openChartSettingsModal()" title="Candle/Bar Settings & Corporate Action Price-Adjustment">
+        📊 CHART
+      </button>
+
+      <button class="btn-action" id="btn-date-range" onclick="openDateRangeModal()" title="Select Date Range (1M, 3M, 9M, 1Y, 2Y, 3Y, Full, or Custom)">
+        📅 1Y
+      </button>
+
+      <button class="btn-action" onclick="openSubplotsModal()" title="Configure 0 to 5 subplots">
+        ⚙ Subplots (<span id="active-sub-count">3</span>/5)
+      </button>
+
+      <button class="btn-action" id="btn-tooltips-toggle" onclick="toggleTooltips()" title="Toggle cursor tooltips on/off" style="border-color:#10b981;color:#10b981;">
+        💬 Tooltips: ON
+      </button>
+
+      <button class="btn-action" id="btn-theme" onclick="toggleTheme()">☀ Bright Mode</button>
+      <button class="btn-action" onclick="resetZoom()">⟲ Reset Zoom</button>
+    </div>
+  </div>
+
+  <!-- 3. CHARTS STACK (LEDGER-DESKTOP EXACT LAYOUT) -->
+  <div class="chart-stack" id="chart-stack">
+    <div class="window-card border-price" id="mw-price-card">
+      <div class="window-header">
+        <span class="param-clickable-title" onclick="openPriceIndicatorsModal()" title="Click to configure Quartile Plot &amp; Volume Profiles">
+          <span style="color: var(--color-price);">PRICE (₹)</span>
+          <span>⚙</span>
+        </span>
+        <button class="btn-win-tool" onclick="toggleMaximizePane('main')" title="Maximize / Restore Price Window">⛶</button>
+      </div>
+      <div class="canvas-container">
+        <canvas id="cv-main"></canvas>
+        <div class="empty-state" id="empty-state">
+          <div style="font-size:26px;">📈</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text);">Price-Volume Chart Ready</div>
+          <div>Click <b>📁 FILE</b> on the top ribbon to load a saved CSV or merge NSE + BSE Bhavcopies.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane-splitter" id="main-sub-splitter">
+      <div class="splitter-pill"></div>
+    </div>
+
+    <div id="subwindows-container"></div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 1: FILE OPERATIONS POPUP
+     ========================================================= -->
+<div class="modal-overlay" id="file-modal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">📁 File Operations — NSE &amp; BSE Bhavcopy</div>
+        <div class="modal-sub">Select mode, download Bhavcopies, browse files &amp; merge to Google Drive / Price-Volume-Chart</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('file-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Top Section: 3 Selection Buttons -->
+      <div class="form-box">
+        <div class="form-label">1. Script Selection Mode (Default: NSE + BSE)</div>
+        <div class="seg-group" role="radiogroup">
+          <button class="seg-btn" id="mode-btn-nse" onclick="setScriptMode('NSE')">1. Only NSE script</button>
+          <button class="seg-btn" id="mode-btn-bse" onclick="setScriptMode('BSE')">2. Only BSE script</button>
+          <button class="seg-btn active" id="mode-btn-both" onclick="setScriptMode('BOTH')">3. (NSE + BSE) script</button>
+        </div>
+      </div>
+
+      <!-- Next Section: NSE & BSE Download Popup Buttons -->
+      <div class="form-box">
+        <div class="form-label">2. Download Bhavcopy CSVs (Opens in New Popup Window)</div>
+        <div class="row-gap">
+          <button class="btn-action btn-nse" onclick="openExchangePopup('NSE')">↗ NSE</button>
+          <button class="btn-action btn-bse" onclick="openExchangePopup('BSE')">↗ BSE</button>
+          <span style="font-size:11px;color:var(--muted);">NSE allows &gt;1 year at once; BSE allows 1 year per file (multiple BSE files supported).</span>
+        </div>
+      </div>
+
+      <!-- Next Section: BROWSE NSE FILE, BROWSE BSE FILE & MERGE -->
+      <div class="form-box">
+        <div class="form-label">3. Browse Local Files &amp; Merge</div>
+        <div class="row-gap">
+          <input type="file" id="input-nse-file" accept=".csv" style="display:none" onchange="onNseFileSelected(event)" />
+          <button class="btn-action" onclick="document.getElementById('input-nse-file').click()">📂 BROWSE NSE FILE</button>
+          <span class="file-pill" id="nse-file-pill">No NSE file selected</span>
+        </div>
+        <div class="row-gap">
+          <input type="file" id="input-bse-file" accept=".csv" multiple style="display:none" onchange="onBseFilesSelected(event)" />
+          <button class="btn-action" onclick="document.getElementById('input-bse-file').click()">📂 BROWSE BSE FILE</button>
+          <span class="file-pill" id="bse-file-pill">No BSE file(s) selected</span>
+        </div>
+        <div class="row-between" style="margin-top:4px;">
+          <span style="font-size:11px;color:var(--muted);">MERGE is active when <b>3. (NSE + BSE) script</b> is selected.</span>
+          <button class="btn-action btn-merge" id="btn-merge" onclick="startMergeFlow()">⇄ MERGE</button>
+        </div>
+      </div>
+
+      <!-- Existing Saved Files in Google Drive / Price-Volume-Chart -->
+      <div class="form-box">
+        <div class="form-label">4. Load Saved File from Google Drive / Price-Volume-Chart</div>
+        <div class="row-gap">
+          <select class="select-timespan" id="saved-files-select" style="flex:1;" onchange="loadSavedFile(this.value)">
+            <option value="">Select CSV from Google Drive / Price-Volume-Chart...</option>
+          </select>
+          <button class="btn-action" onclick="refreshSavedFiles()">↻ Refresh</button>
+          <button class="btn-action" onclick="alert('Google Drive sync will be connected in the next phase. Currently saving locally to Google Drive / Price-Volume-Chart with automatic date-append.')" style="opacity:0.75;">☁ GDrive (Soon)</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <button class="btn-action" onclick="closeModal('file-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 2: MERGE VALIDATION & SAVE POPUP
+     ========================================================= -->
+<div class="modal-overlay" id="merge-modal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">Merge Validation &amp; Save to Google Drive / Price-Volume-Chart</div>
+        <div class="modal-sub">NSE is primary. Review missing/mismatched BSE dates &amp; fields before saving.</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('merge-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-box">
+        <div class="row-between">
+          <div>
+            <div class="form-label">Merged File Name (Default: NSE Symbol)</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">
+              Target: <code>Google Drive / Price-Volume-Chart\<span id="preview-fname">PGIL.csv</span></code>
+              <span id="append-notice" class="badge-warn" style="display:none;margin-left:6px;">Existing file — new dates will be appended</span>
+            </div>
+          </div>
+          <input type="text" id="merge-filename-input" class="select-timespan" style="width:190px;font-family:monospace;" oninput="updateFilenamePreview()" />
+        </div>
+      </div>
+
+      <div class="row-gap" id="merge-summary-badges"></div>
+
+      <div style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;">
+        <table class="err-table">
+          <thead><tr><th>Date</th><th>Type</th><th>Details (wrt NSE Primary)</th></tr></thead>
+          <tbody id="merge-errors-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size:11px;color:var(--muted);">Input files will be deleted from browser memory after saving.</span>
+      <div class="row-gap">
+        <button class="btn-action" onclick="closeModal('merge-modal')">Cancel</button>
+        <button class="btn-action btn-merge" onclick="confirmAndSaveMerged()">💾 Confirm &amp; Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 3: CHART SETTINGS (CANDLE/BAR + PRICE ADJUSTMENT)
+     ========================================================= -->
+<div class="modal-overlay" id="chart-settings-modal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">📊 Chart Settings &amp; Price Adjustment</div>
+        <div class="modal-sub">Candle/Bar appearance &amp; Corporate Action Price Normalization (Bonus, Split, Rights)</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('chart-settings-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-box">
+        <div class="form-label">Candle / OHLC Bar Settings</div>
+        <div class="type-grid">
+          <div class="type-card" id="pt-candle" onclick="setPriceChartType('candle')">🕯 Candlestick</div>
+          <div class="type-card" id="pt-bar" onclick="setPriceChartType('bar')">📊 OHLC Bar</div>
+        </div>
+        <div class="row-between" style="margin-top:4px;">
+          <label class="row-gap">Bullish (Up) Color: <input type="color" id="bull-color-input" onchange="updatePriceColors()" /></label>
+          <label class="row-gap">Bearish (Down) Color: <input type="color" id="bear-color-input" onchange="updatePriceColors()" /></label>
+        </div>
+      </div>
+
+      <div class="form-box">
+        <div class="form-label">Price-Adjustment (Normalize Past Prices for Bonus / Split / Rights)</div>
+        <div style="font-size:11px;color:var(--muted);">
+          All Candlestick / Bar OHLC &amp; VWAP prices strictly before the <b>Ex-Date</b> are multiplied by the factor so sudden price drops disappear.
+        </div>
+        <div class="row-gap">
+          <label class="row-gap">Ex-Date:
+            <input type="date" id="adj-date" class="select-timespan" />
+            <button type="button" class="btn-action" style="padding:4px 7px;" onclick="openAdjCalendar()" title="Pick Ex-Date from Calendar">📅</button>
+          </label>
+          <label class="row-gap">Type:
+            <select id="adj-type" class="select-timespan" onchange="onAdjTypeChange()">
+              <option value="bonus">Bonus (A:B)</option>
+              <option value="split">Split (1 → N shares)</option>
+              <option value="rights">Rights / Custom Factor</option>
+            </select>
+          </label>
+          <span id="adj-ratio-wrap" class="row-gap">
+            <input type="number" id="adj-a" value="1" min="0.01" step="any" class="select-timespan" style="width:60px;" oninput="previewAdjFactor()" />
+            <span id="adj-colon">:</span>
+            <input type="number" id="adj-b" value="1" min="0.01" step="any" class="select-timespan" style="width:60px;" oninput="previewAdjFactor()" />
+          </span>
+          <span id="adj-split-wrap" style="display:none;" class="row-gap">
+            1 → <input type="number" id="adj-split-n" value="2" min="1.01" step="any" class="select-timespan" style="width:65px;" oninput="previewAdjFactor()" /> shares
+          </span>
+          <span id="adj-custom-wrap" style="display:none;" class="row-gap">
+            Factor: <input type="number" id="adj-custom-factor" value="0.5" min="0.0001" step="any" class="select-timespan" style="width:85px;" oninput="previewAdjFactor()" />
+          </span>
+          <span style="font-family:monospace;font-size:11px;color:var(--color-price);" id="adj-factor-preview">Factor: 0.5000</span>
+          <button class="btn-action btn-merge" id="btn-adj-submit" onclick="addPriceAdjustment()">+ Add &amp; Apply</button>
+        </div>
+
+        <div id="adj-list-wrap" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"></div>
+        <div id="adj-save-status" style="font-size:11px;color:#10b981;min-height:14px;"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-action" onclick="clearAllAdjustments()">Clear Adjustments</button>
+      <button class="btn-action btn-merge" onclick="applyAndCloseChartSettings()">Apply &amp; Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 4: MAIN PRICE INDICATORS (OPENED FROM PLOT ⚙ ICON)
+     ========================================================= -->
+<div class="modal-overlay" id="price-indicators-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">Price Plot Indicators</div>
+        <div class="modal-sub">Quartile Plot &amp; Visible Range Volume / Delivery Volume Profile</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('price-indicators-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-box">
+        <div class="form-label">Reference Overlay Plot</div>
+        <label class="row-gap" style="cursor:pointer;">
+          <input type="checkbox" id="price-quartile-on" onchange="syncMainIndicatorsFromModal()" />
+          Quartile Plot (Q1, Q2, Q3 &amp; Mn)
+        </label>
+      </div>
+
+      <div class="form-box">
+        <div class="form-label">Visible Range Profiles</div>
+        <label class="row-gap" style="cursor:pointer;"><input type="checkbox" id="vpvr-on" onchange="syncMainIndicatorsFromModal()" /> Volume Profile for Visible Range (VPVR + POC)</label>
+        <label class="row-gap" style="cursor:pointer;"><input type="checkbox" id="dvpvr-on" onchange="syncMainIndicatorsFromModal()" /> Delivery Volume Profile for Visible Range</label>
+      </div>
+
+      <div class="form-box">
+        <div class="form-label">Volume &amp; Delivery Profile Settings (Fine Tuning)</div>
+        <div class="row-between">
+          <span>Price Bins (Rows / Fineness): <b id="vp-bins-val">60</b></span>
+          <input type="range" id="vp-bins-input" min="15" max="120" step="5" value="60" oninput="syncMainIndicatorsFromModal()" />
+        </div>
+        <div class="row-between">
+          <span>Max Width (% of Chart): <b id="vp-width-val">18%</b></span>
+          <input type="range" id="vp-width-input" min="8" max="35" step="1" value="18" oninput="syncMainIndicatorsFromModal()" />
+        </div>
+        <div class="row-between">
+          <span>Bar Thickness Ratio: <b id="vp-thick-val">75%</b></span>
+          <input type="range" id="vp-thick-input" min="30" max="95" step="5" value="75" oninput="syncMainIndicatorsFromModal()" />
+        </div>
+        <div class="row-between">
+          <span>Profile Opacity: <b id="vp-opacity-val">55%</b></span>
+          <input type="range" id="vp-opacity-input" min="15" max="95" step="5" value="55" oninput="syncMainIndicatorsFromModal()" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <button class="btn-action btn-merge" onclick="closeModal('price-indicators-modal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 5: SUBPLOTS SELECTION (0 TO 5)
+     ========================================================= -->
+<div class="modal-overlay" id="subplots-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">Sub-Windows Arrangement (0 to 5)</div>
+        <div class="modal-sub">Select &amp; reorder Volume, Dly.Volume, Trades, Ttl.Dly-% &amp; Trade-ratio</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('subplots-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body" id="subplots-modal-list"></div>
+    <div class="modal-foot">
+      <span id="sub-modal-counter" style="font-size:11px;color:var(--muted);">5 / 5 selected</span>
+      <button class="btn-action btn-merge" onclick="closeModal('subplots-modal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 6: LEDGER-DESKTOP SUBPLOT CONFIGURATION (COLUMN ONLY + SMA, QUARTILE & SD)
+     ========================================================= -->
+<div class="modal-overlay" id="sub-settings-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="sub-settings-title">Subplot Settings</div>
+        <div class="modal-sub">Column Chart • Ledger-Desktop Configuration (SMA, Quartile &amp; SD)</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('sub-settings-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-box">
+        <div class="form-label">Column Color</div>
+        <div class="row-between">
+          <span>Series Color (Column Chart)</span>
+          <input type="color" id="sub-color-input" onchange="updateSubColor(this.value)" />
+        </div>
+      </div>
+
+      <div class="form-box">
+        <div class="form-label">Reference Overlay Plot (Choose One or None)</div>
+        <label class="row-gap" style="cursor:pointer;">
+          <input type="checkbox" id="sub-ov-sd" onchange="onSubOverlayToggle('sd', this.checked)" />
+          Standard Deviation (±1σ, ±2σ, AVG)
+        </label>
+        <label class="row-gap" style="cursor:pointer;">
+          <input type="checkbox" id="sub-ov-quartile" onchange="onSubOverlayToggle('quartile', this.checked)" />
+          Quartile Plot (Q1, Q2, Q3 &amp; Mn)
+        </label>
+      </div>
+
+      <div class="form-box">
+        <div class="form-label">SMA (Simple Moving Average)</div>
+        <label class="row-gap" style="cursor:pointer;">
+          <input type="checkbox" id="sub-sma-on" onchange="onSubSmaToggle(this.checked)" />
+          Show SMA Line
+        </label>
+        <div class="row-between" id="sub-sma-controls">
+          <label class="row-gap">SMA Days: <input type="number" id="sub-sma-period" min="2" max="500" value="20" class="select-timespan" style="width:75px;" oninput="onSubSmaPeriod(this.value)" /></label>
+          <label class="row-gap">SMA Color (1 px): <input type="color" id="sub-sma-color" value="#f59e0b" oninput="onSubSmaColor(this.value)" /></label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <button class="btn-action btn-merge" onclick="closeModal('sub-settings-modal')">Apply &amp; Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 7: DATE RANGE POPUP (1M, 3M, 9M, 1Y, 2Y, 3Y, FULL, CUSTOM)
+     ========================================================= -->
+<div class="modal-overlay" id="date-range-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">📅 Chart Date Range</div>
+        <div class="modal-sub">Choose a preset period or enter a custom Start &amp; End date</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('date-range-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-box">
+        <div class="form-label">Date Range Mode</div>
+        <div class="seg-group" style="grid-template-columns:repeat(2,1fr);" role="radiogroup">
+          <button class="seg-btn active" id="dr-mode-display" onclick="setDateRangeMode('display')">Data-Range for Display</button>
+          <button class="seg-btn" id="dr-mode-system" onclick="setDateRangeMode('system')">Data-Range for System</button>
+        </div>
+        <div id="dr-mode-desc" style="font-size:11px;color:var(--muted);">
+          <b>Display:</b> Sets initial visible window; full dataset remains accessible for pan, zoom &amp; indicators.
+        </div>
+      </div>
+
+      <div class="form-box">
+        <div class="form-label">Quick Presets</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;" id="date-preset-grid">
+          <div class="type-card" data-span="1M" onclick="selectPresetTimespan('1M')">1M</div>
+          <div class="type-card" data-span="3M" onclick="selectPresetTimespan('3M')">3M</div>
+          <div class="type-card" data-span="6M" onclick="selectPresetTimespan('6M')">6M</div>
+          <div class="type-card" data-span="9M" onclick="selectPresetTimespan('9M')">9M</div>
+          <div class="type-card selected" data-span="1Y" onclick="selectPresetTimespan('1Y')">1Y</div>
+          <div class="type-card" data-span="2Y" onclick="selectPresetTimespan('2Y')">2Y</div>
+          <div class="type-card" data-span="3Y" onclick="selectPresetTimespan('3Y')">3Y</div>
+          <div class="type-card" data-span="Full" onclick="selectPresetTimespan('Full')">Full</div>
+          <div class="type-card" data-span="Custom" onclick="selectCustomModeInModal()">Custom</div>
+        </div>
+      </div>
+
+      <div class="form-box" id="custom-date-box" style="opacity:0.45;">
+        <div class="form-label">Custom Date Range (Select "Custom" above to activate)</div>
+        <div class="row-between">
+          <label class="row-gap">Start:
+            <input type="date" id="custom-start-date" class="select-timespan" disabled onkeydown="if(event.key==='Enter')applyCustomDateRange()" />
+            <button type="button" id="btn-cal-start" class="btn-action" style="padding:4px 7px;" disabled onclick="openDatePickerById('custom-start-date')" title="Pick Start Date">📅</button>
+          </label>
+          <label class="row-gap">End:
+            <input type="date" id="custom-end-date" class="select-timespan" disabled onkeydown="if(event.key==='Enter')applyCustomDateRange()" />
+            <button type="button" id="btn-cal-end" class="btn-action" style="padding:4px 7px;" disabled onclick="openDatePickerById('custom-end-date')" title="Pick End Date">📅</button>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <div class="row-gap">
+        <button class="btn-action" onclick="closeModal('date-range-modal')">Cancel</button>
+        <button class="btn-action btn-merge" id="btn-apply-custom" disabled onclick="applyCustomDateRange()">Apply Custom</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MODAL 8: EXISTING FILE COMPARISON (UPDATE vs REWRITE)
+     ========================================================= -->
+<div class="modal-overlay" id="file-conflict-modal">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">⚠ File Already Exists — Choose Update or Rewrite</div>
+        <div class="modal-sub" id="conflict-target-path">Google Drive / Price-Volume-Chart\...</div>
+      </div>
+      <button class="btn-action" onclick="closeModal('file-conflict-modal')" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+        <div class="form-box">
+          <div class="form-label" style="color:#f59e0b;">OLD File (Existing in Storage)</div>
+          <div class="row-between"><span>Start Date:</span><b id="old-file-start">--</b></div>
+          <div class="row-between"><span>End Date:</span><b id="old-file-end">--</b></div>
+          <div class="row-between"><span>No. of Days (Candles):</span><b id="old-file-days">0</b></div>
+          <div style="display:flex;flex-direction:column;gap:3px;margin-top:2px;">
+            <span style="color:var(--muted);">Ex-Date(s):</span>
+            <b id="old-file-exdates" style="font-family:monospace;font-size:11px;color:var(--color-price);">None</b>
+          </div>
+        </div>
+
+        <div class="form-box">
+          <div class="form-label" style="color:#10b981;">NEW File (Newly Merged Data)</div>
+          <div class="row-between"><span>Start Date:</span><b id="new-file-start">--</b></div>
+          <div class="row-between"><span>End Date:</span><b id="new-file-end">--</b></div>
+          <div class="row-between"><span>No. of Days (Candles):</span><b id="new-file-days">0</b></div>
+        </div>
+      </div>
+
+      <div class="form-box" style="font-size:11.5px;color:var(--muted);line-height:1.5;">
+        <div><b>• Update:</b> Adds only extra/new dates into the old file without deleting anything from the old file (preserves all existing rows &amp; Ex-Dates).</div>
+        <div><b>• Rewrite:</b> Deletes the old file and saves the new merged file fresh.</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-action" onclick="closeModal('file-conflict-modal')">Cancel</button>
+      <div class="row-gap">
+        <button class="btn-action" style="border-color:#ef4444;color:#ef4444;" onclick="executeSaveMerged('rewrite')">🗑 Rewrite</button>
+        <button class="btn-action btn-merge" onclick="executeSaveMerged('update')">🔄 Update</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================================================
+// 1. STATE & CONSTANTS
+// =========================================================
+const NSE_URL = 'https://www.nseindia.in/report-detail/eq_security#';
+const BSE_URL = 'https://www.bseindia.com/markets/equity/eqreports/stockprchistori?flag=0';
+
+let scriptMode = 'BOTH'; // 'NSE' | 'BSE' | 'BOTH'
+let nseFiles = [];
+let bseFiles = [];
+let pendingMergePayload = null;
+let existingFilesSet = new Set();
+
+let rawData = [];          // Unadjusted loaded data
+let adjustedFullData = []; // Full data after corporate-action adjustments
+let allData = [];          // Active working dataset (full in Display mode, sliced in System mode)
+let dateRangeMode = 'display'; // 'display' | 'system'
+let scopeStartIdx = 0;
+let scopeEndIdx = 0;
+let priceAdjustments = []; // [{ id, exDate, type, label, factor }]
+let currentLoadedFilename = null;
+let editingAdjId = null;
+
+let viewStart = 0;
+let viewEnd = 0;
+let currentTimespan = '1Y';
+let rightEmptySlots = 22; // Shifts time-series left so candles don't merge with Volume Profile
+let tooltipsEnabled = true;
+let hoverIdx = -1;
+let hoverPane = null;
+let hoverY = null;
+let maximizedPane = null;
+
+let isPanning = false;
+let panStartX = 0;
+let panStartY = 0;
+let panStartViewStart = 0;
+let panStartViewEnd = 0;
+let dragStartRightSlots = 22;
+let dragActivePaneKey = null;
+let dragStartPan = 0;
+let dragMode = null; // 'horizontal' | 'vertical' | null
+let shiftZoomStart = null;
+let shiftZoomEnd = null;
+
+// TradingView-style X & Y axis scaling + individual pane heights
+let yScaleMultipliers = {};
+let yPanOffsets = {};
+let customPaneHeights = {};
+let isYDragging = false;
+let yDragPaneKey = null;
+let yDragStartY = 0;
+let yDragStartMultiplier = 1.0;
+let yDragStartPan = 0;
+let isXDragging = false;
+let xDragStartX = 0;
+let xDragStartRange = 0;
+let xDragAnchorIndex = 0;
+let xDragStartRatio = 0.5;
+
+const mainConfig = {
+  chartType: 'candle', // 'candle' | 'bar'
+  bullColor: null,
+  bearColor: null,
+  showQuartile: false,
+  showVpvr: false,
+  showDvpvr: false,
+  vpBins: 60,
+  vpWidthPct: 18,
+  vpThicknessPct: 75,
+  vpOpacityPct: 55
+};
+
+// All 5 subplots are Column charts only (matching ledger-desktop)
+const SUBPLOT_DEFS = [
+  { id: 'vol',        name: 'Volume',      borderClass: 'border-vol',        colorVar: '--c-vol',        defaultOverlay: 'none', fmt: fmtCompact },
+  { id: 'dlyVol',     name: 'Dly.Volume',  borderClass: 'border-dlyvol',     colorVar: '--c-dlyvol',     defaultOverlay: 'none', fmt: fmtCompact },
+  { id: 'trades',     name: 'Trades',      borderClass: 'border-trades',     colorVar: '--c-trades',     defaultOverlay: 'none', fmt: fmtCompact },
+  { id: 'dlyPct',     name: 'Ttl.Dly-%',   borderClass: 'border-dlypct',     colorVar: '--c-dlypct',     defaultOverlay: 'none', fmt: v => v.toFixed(2) + '%' },
+  { id: 'tradeRatio', name: 'Trade-ratio', borderClass: 'border-traderatio', colorVar: '--c-traderatio', defaultOverlay: 'none', fmt: v => v.toFixed(2) }
+];
+
+let activeSubplots = ['vol', 'dlyVol', 'dlyPct']; // Default: 3 subplots (Volume, Dly.Volume, Ttl.Dly-%), 0 to 5 allowed
+const subConfigs = {};
+SUBPLOT_DEFS.forEach(d => {
+  subConfigs[d.id] = {
+    color: null,
+    overlayMode: 'none', // 'none' | 'quartile' | 'sd'
+    showSma: false,
+    smaPeriod: 20,
+    smaColor: '#f59e0b'
+  };
+});
+
+let editingSubId = null;
+
+// =========================================================
+// 2. FILE POPUP, EXCHANGE POPUPS & MODE SELECTION
+// =========================================================
+function openFileModal() { openModal('file-modal'); }
+
+function openExchangePopup(exch) {
+  const url = exch === 'NSE' ? NSE_URL : BSE_URL;
+  const name = exch === 'NSE' ? 'NSE_Bhavcopy_Popup' : 'BSE_Bhavcopy_Popup';
+  const w = Math.min(1280, window.screen.availWidth - 60);
+  const h = Math.min(840, window.screen.availHeight - 60);
+  const left = Math.round((window.screen.availWidth - w) / 2);
+  const top = Math.round((window.screen.availHeight - h) / 2);
+  window.open(url, name, `popup=yes,width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes`);
+}
+
+function setScriptMode(mode) {
+  scriptMode = mode;
+  document.getElementById('mode-btn-nse').classList.toggle('active', mode === 'NSE');
+  document.getElementById('mode-btn-bse').classList.toggle('active', mode === 'BSE');
+  document.getElementById('mode-btn-both').classList.toggle('active', mode === 'BOTH');
+  document.getElementById('btn-merge').disabled = (mode !== 'BOTH');
+
+  const labelMap = { NSE: 'ONLY NSE', BSE: 'ONLY BSE', BOTH: 'NSE + BSE' };
+  document.getElementById('chart-mode-label').textContent = labelMap[mode];
+
+  if (mode === 'NSE' && nseFiles.length > 0) loadSingleExchangeFromInput('NSE');
+  if (mode === 'BSE' && bseFiles.length > 0) loadSingleExchangeFromInput('BSE');
+}
+
+function onNseFileSelected(e) {
+  nseFiles = Array.from(e.target.files || []);
+  const pill = document.getElementById('nse-file-pill');
+  if (nseFiles.length > 0) {
+    pill.textContent = nseFiles.map(f => f.name).join(', ');
+    pill.classList.add('loaded');
+    if (scriptMode === 'NSE') { loadSingleExchangeFromInput('NSE'); closeModal('file-modal'); }
+  } else {
+    pill.textContent = 'No NSE file selected';
+    pill.classList.remove('loaded');
+  }
+}
+
+function onBseFilesSelected(e) {
+  bseFiles = Array.from(e.target.files || []);
+  const pill = document.getElementById('bse-file-pill');
+  if (bseFiles.length > 0) {
+    pill.textContent = bseFiles.length === 1 ? bseFiles[0].name : `${bseFiles.length} BSE files selected`;
+    pill.classList.add('loaded');
+    if (scriptMode === 'BSE') { loadSingleExchangeFromInput('BSE'); closeModal('file-modal'); }
+  } else {
+    pill.textContent = 'No BSE file(s) selected';
+    pill.classList.remove('loaded');
+  }
+}
+
+function clearInputFilesFromMemory() {
+  nseFiles = [];
+  bseFiles = [];
+  pendingMergePayload = null;
+  const nseInp = document.getElementById('input-nse-file');
+  const bseInp = document.getElementById('input-bse-file');
+  if (nseInp) nseInp.value = '';
+  if (bseInp) bseInp.value = '';
+  document.getElementById('nse-file-pill').textContent = 'No NSE file selected';
+  document.getElementById('nse-file-pill').classList.remove('loaded');
+  document.getElementById('bse-file-pill').textContent = 'No BSE file(s) selected';
+  document.getElementById('bse-file-pill').classList.remove('loaded');
+}
+
+// =========================================================
+// 3. CSV PARSING & DATE NORMALIZATION
+// =========================================================
+function parseCsvText(text) {
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const parseLine = (line) => {
+    const out = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') inQ = !inQ;
+      else if (ch === ',' && !inQ) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const headers = parseLine(lines[0]).map(h => h.replace(/^\uFEFF/, '').trim());
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const vals = parseLine(lines[i]);
+    if (vals.length < 2) continue;
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h] = (vals[idx] !== undefined ? vals[idx] : '').trim(); });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+const MONTHS_MAP = {
+  jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4,
+  may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9,
+  oct:10, october:10, nov:11, november:11, dec:12, december:12
+};
+
+function normalizeDate(str) {
+  if (!str) return null;
+  const s = str.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parts = s.split(/[-/\s]+/);
+  if (parts.length === 3) {
+    let d = parseInt(parts[0], 10);
+    let m = MONTHS_MAP[parts[1].toLowerCase()];
+    let y = parseInt(parts[2], 10);
+    if (!isNaN(d) && m && !isNaN(y)) {
+      if (y < 100) y += 2000;
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+  const dt = new Date(s);
+  return !isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : null;
+}
+
+function cleanNum(val) {
+  if (val === undefined || val === null) return NaN;
+  const s = String(val).replace(/,/g, '').replace(/%/g, '').trim();
+  if (s === '' || s === '-' || s.toUpperCase() === 'NA') return NaN;
+  return Number(s);
+}
+
+// =========================================================
+// 4. SINGLE EXCHANGE & MERGE FLOW
+// =========================================================
+async function loadSingleExchangeFromInput(exch) {
+  const files = exch === 'NSE' ? nseFiles : bseFiles;
+  if (!files.length) return;
+  const byDate = new Map();
+  let symbol = exch;
+  for (const f of files) {
+    const rows = parseCsvText(await f.text());
+    for (const r of rows) {
+      const dt = normalizeDate(r['Date']);
+      if (!dt) continue;
+      if (exch === 'NSE') {
+        if (r['Symbol']) symbol = r['Symbol'];
+        const vol = cleanNum(r['Total Traded Quantity']) || 0;
+        const dly = cleanNum(r['Deliverable Qty']) || 0;
+        const trades = cleanNum(r['No. of Trades']) || 0;
+        byDate.set(dt, {
+          date: dt, open: cleanNum(r['Open Price']), high: cleanNum(r['High Price']),
+          low: cleanNum(r['Low Price']), close: cleanNum(r['Close Price']), vwap: cleanNum(r['Average Price']),
+          vol, dlyVol: dly, trades,
+          dlyPct: cleanNum(r['% Dly Qt to Traded Qty']) || (vol > 0 ? (100 * dly / vol) : 0),
+          tradeRatio: trades > 0 ? (vol / trades) : 0
+        });
+      } else {
+        const vol = cleanNum(r['No.of Shares']) || 0;
+        const dly = cleanNum(r['Deliverable Quantity']) || 0;
+        const trades = cleanNum(r['No. of Trades']) || 0;
+        byDate.set(dt, {
+          date: dt, open: cleanNum(r['Open Price']), high: cleanNum(r['High Price']),
+          low: cleanNum(r['Low Price']), close: cleanNum(r['Close Price']), vwap: cleanNum(r['WAP']),
+          vol, dlyVol: dly, trades,
+          dlyPct: cleanNum(r['% Deli. Qty to Traded Qty']) || (vol > 0 ? (100 * dly / vol) : 0),
+          tradeRatio: trades > 0 ? (vol / trades) : 0
+        });
+      }
+    }
+  }
+  const sorted = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  currentLoadedFilename = null;
+  priceAdjustments = [];
+  setChartDataset(symbol, exch === 'NSE' ? 'ONLY NSE' : 'ONLY BSE', sorted);
+}
+
+async function startMergeFlow() {
+  if (scriptMode !== 'BOTH') return;
+  if (!nseFiles.length) { alert('Please browse and select the NSE Bhavcopy CSV file.'); return; }
+  if (!bseFiles.length) { alert('Please browse and select at least one BSE Bhavcopy CSV file.'); return; }
+
+  const nseMap = new Map();
+  let nseSymbol = 'MERGED';
+  for (const f of nseFiles) {
+    for (const r of parseCsvText(await f.text())) {
+      const dt = normalizeDate(r['Date']);
+      if (!dt) continue;
+      if (r['Symbol']) nseSymbol = r['Symbol'].trim();
+      nseMap.set(dt, r);
+    }
+  }
+
+  const bseMap = new Map();
+  for (const f of bseFiles) {
+    for (const r of parseCsvText(await f.text())) {
+      const dt = normalizeDate(r['Date']);
+      if (dt) bseMap.set(dt, r);
+    }
+  }
+
+  const errors = [];
+  const mergedRows = [];
+  const nseDates = Array.from(nseMap.keys()).sort();
+  let missingBseDates = 0, missingBseFields = 0, extraBseDates = 0;
+
+  for (const dt of nseDates) {
+    const n = nseMap.get(dt);
+    const b = bseMap.get(dt);
+    const nVol = cleanNum(n['Total Traded Quantity']);
+    const nTrades = cleanNum(n['No. of Trades']);
+    const nDly = cleanNum(n['Deliverable Qty']);
+    const nDlyPct = cleanNum(n['% Dly Qt to Traded Qty']);
+
+    let bVol = 0, bTrades = 0, bDly = 0, bDlyPct = 0;
+    if (!b) {
+      missingBseDates++;
+      errors.push({ date: dt, type: 'MISSING_DATE', severity: 'err', msg: 'Date present in NSE file is missing in BSE file(s).' });
+    } else {
+      const rawBVol = cleanNum(b['No.of Shares']);
+      const rawBTrades = cleanNum(b['No. of Trades']);
+      const rawBDly = cleanNum(b['Deliverable Quantity']);
+      const rawBDlyPct = cleanNum(b['% Deli. Qty to Traded Qty']);
+      const missingCols = [];
+      if (isNaN(rawBVol)) missingCols.push('No.of Shares');
+      if (isNaN(rawBTrades)) missingCols.push('No. of Trades');
+      if (isNaN(rawBDly)) missingCols.push('Deliverable Quantity');
+      if (isNaN(rawBDlyPct)) missingCols.push('% Deli. Qty to Traded Qty');
+      if (missingCols.length) {
+        missingBseFields++;
+        errors.push({ date: dt, type: 'MISSING_DATA', severity: 'warn', msg: `Missing BSE field(s): ${missingCols.join(', ')}` });
+      }
+      bVol = isNaN(rawBVol) ? 0 : rawBVol;
+      bTrades = isNaN(rawBTrades) ? 0 : rawBTrades;
+      bDly = isNaN(rawBDly) ? 0 : rawBDly;
+      bDlyPct = isNaN(rawBDlyPct) ? 0 : rawBDlyPct;
+    }
+
+    const nVolS = isNaN(nVol) ? 0 : nVol;
+    const nTradesS = isNaN(nTrades) ? 0 : nTrades;
+    const nDlyS = isNaN(nDly) ? 0 : nDly;
+
+    const totalVol = nVolS + bVol;
+    const totalDly = nDlyS + bDly;
+    const totalTrades = nTradesS + bTrades;
+
+    mergedRows.push({
+      Date: dt,
+      Symbol: n['Symbol'] || nseSymbol,
+      Open: cleanNum(n['Open Price']) || '',
+      High: cleanNum(n['High Price']) || '',
+      Low: cleanNum(n['Low Price']) || '',
+      Close: cleanNum(n['Close Price']) || '',
+      VWAP: cleanNum(n['Average Price']) || '',
+      'Total Traded Quantity (NSE)': nVolS,
+      'No. of Trades (NSE)': nTradesS,
+      'Deliverable Qty (NSE)': nDlyS,
+      '% Dly Qt to Traded Qty (NSE)': isNaN(nDlyPct) ? '' : nDlyPct,
+      'No.of Shares (BSE)': bVol,
+      'No. of Trades (BSE)': bTrades,
+      'Deliverable Quantity (BSE)': bDly,
+      '% Deli. Qty to Traded Qty (BSE)': b ? bDlyPct : '',
+      'Volume': totalVol,
+      'Dly.Volume': totalDly,
+      'Trades': totalTrades,
+      'Ttl.Dly-%': totalVol > 0 ? Number(((100 * totalDly) / totalVol).toFixed(2)) : 0,
+      'Trade-ratio': totalTrades > 0 ? Number((totalVol / totalTrades).toFixed(2)) : 0,
+      'Price_Adjustment': ''
+    });
+  }
+
+  for (const dt of Array.from(bseMap.keys()).sort()) {
+    if (!nseMap.has(dt)) {
+      extraBseDates++;
+      errors.push({ date: dt, type: 'MISMATCH_DATE', severity: 'warn', msg: 'Date present in BSE file(s) not found in NSE primary file (skipped).' });
+    }
+  }
+
+  pendingMergePayload = { symbol: nseSymbol, headers: Object.keys(mergedRows[0] || {}), rows: mergedRows };
+  document.getElementById('merge-filename-input').value = nseSymbol;
+  updateFilenamePreview();
+
+  document.getElementById('merge-summary-badges').innerHTML = `
+    <span class="badge-ok">NSE Dates: ${nseDates.length}</span>
+    <span class="${missingBseDates ? 'badge-err' : 'badge-ok'}">Missing BSE Dates: ${missingBseDates}</span>
+    <span class="${extraBseDates ? 'badge-warn' : 'badge-ok'}">Extra BSE Dates: ${extraBseDates}</span>
+    <span class="${missingBseFields ? 'badge-warn' : 'badge-ok'}">Missing BSE Fields: ${missingBseFields}</span>
+  `;
+
+  const tbody = document.getElementById('merge-errors-tbody');
+  tbody.innerHTML = errors.length === 0
+    ? `<tr><td colspan="3" style="text-align:center;color:#34d399;padding:16px;">✅ Perfect Match! All ${nseDates.length} NSE dates matched BSE with zero missing fields.</td></tr>`
+    : errors.map(er => `<tr><td>${er.date}</td><td><span class="${er.severity === 'err' ? 'badge-err' : 'badge-warn'}">${er.type}</span></td><td>${er.msg}</td></tr>`).join('');
+
+  closeModal('file-modal');
+  openModal('merge-modal');
+}
+
+function updateFilenamePreview() {
+  let name = (document.getElementById('merge-filename-input').value || 'MERGED').trim();
+  if (!name.toLowerCase().endsWith('.csv')) name += '.csv';
+  document.getElementById('preview-fname').textContent = name;
+  document.getElementById('append-notice').style.display = existingFilesSet.has(name.toLowerCase()) ? 'inline-block' : 'none';
+}
+
+let pendingSaveFilename = '';
+
+async function confirmAndSaveMerged() {
+  if (!pendingMergePayload) return;
+  const filename = (document.getElementById('merge-filename-input').value || pendingMergePayload.symbol || 'MERGED').trim();
+  pendingSaveFilename = filename;
+  try {
+    const checkRes = await fetch(`/api/pv/check-file?file=${encodeURIComponent(filename)}`);
+    const check = await checkRes.json();
+    if (!checkRes.ok) throw new Error(check.error || 'Failed to check existing file');
+
+    if (!check.exists) {
+      await executeSaveMerged('create');
+      return;
+    }
+
+    // Populate comparison modal (OLD File vs NEW File)
+    const newRows = pendingMergePayload.rows || [];
+    const newDates = newRows.map(r => r.Date).filter(Boolean).sort();
+    document.getElementById('conflict-target-path').textContent = check.path || check.filename;
+    document.getElementById('old-file-start').textContent = check.startDate || '--';
+    document.getElementById('old-file-end').textContent = check.endDate || '--';
+    document.getElementById('old-file-days').textContent = check.days || 0;
+    document.getElementById('old-file-exdates').textContent = (check.exDates && check.exDates.length) ? check.exDates.join(', ') : 'None';
+
+    document.getElementById('new-file-start').textContent = newDates[0] || '--';
+    document.getElementById('new-file-end').textContent = newDates[newDates.length - 1] || '--';
+    document.getElementById('new-file-days').textContent = newRows.length;
+
+    closeModal('merge-modal');
+    openModal('file-conflict-modal');
+  } catch (err) {
+    alert('Check failed: ' + err.message);
+  }
+}
+
+async function executeSaveMerged(mode) {
+  if (!pendingMergePayload) return;
+  const filename = pendingSaveFilename || (document.getElementById('merge-filename-input').value || pendingMergePayload.symbol || 'MERGED').trim();
+  try {
+    const res = await fetch('/api/pv/save-merged', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename,
+        mode,
+        headers: pendingMergePayload.headers,
+        rows: pendingMergePayload.rows
+      })
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to save');
+
+    closeModal('merge-modal');
+    closeModal('file-conflict-modal');
+    clearInputFilesFromMemory();
+    await refreshSavedFiles();
+    await loadSavedFile(json.filename);
+
+    const actionText = mode === 'rewrite'
+      ? 'Rewrote file (old file deleted & replaced)'
+      : (mode === 'update' ? 'Updated existing file (appended new dates)' : 'Created new file');
+    alert(`Saved to ${json.path}\n• ${actionText}\n• New dates added: ${json.addedRows}\n• Total rows: ${json.totalRows}\n• Input files cleared from browser memory.`);
+  } catch (err) {
+    alert('Save failed: ' + err.message);
+  }
+}
+
+// =========================================================
+// 5. SERVER FILE LOADING & PRICE ADJUSTMENT NORMALIZATION
+// =========================================================
+async function refreshSavedFiles() {
+  try {
+    const res = await fetch('/api/pv/files');
+    const data = await res.json();
+    existingFilesSet = new Set((data.files || []).map(f => f.name.toLowerCase()));
+    const sel = document.getElementById('saved-files-select');
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">Select CSV from Google Drive / Price-Volume-Chart (${(data.files || []).length} files)...</option>`;
+    (data.files || []).forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.name;
+      opt.textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+      sel.appendChild(opt);
+    });
+    if (cur && existingFilesSet.has(cur.toLowerCase())) sel.value = cur;
+  } catch (e) {}
+}
+
+async function loadSavedFile(fname) {
+  if (!fname) return;
+  try {
+    const res = await fetch(`/api/pv/load?file=${encodeURIComponent(fname)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Load failed');
+
+    currentLoadedFilename = data.file || fname;
+    const loadedAdjustments = [];
+    let symbol = fname.replace(/\.csv$/i, '');
+    const parsed = (data.rows || []).map(r => {
+      if (r['Symbol']) symbol = r['Symbol'];
+      const adjStr = (r['Price_Adjustment'] || '').trim();
+      if (adjStr) {
+        adjStr.split(';').forEach(part => {
+          const pieces = part.trim().split('|');
+          if (pieces.length === 3) {
+            const exDate = pieces[0].trim();
+            const label = pieces[1].trim();
+            const factor = parseFloat(pieces[2]);
+            if (exDate && !isNaN(factor) && factor > 0) {
+              loadedAdjustments.push({ id: Date.now() + Math.random(), exDate, type: 'saved', label, factor });
+            }
+          }
+        });
+      }
+      const open = cleanNum(r['Open'] ?? r['NSE_Open'] ?? r['Open Price']);
+      const high = cleanNum(r['High'] ?? r['NSE_High'] ?? r['High Price']);
+      const low  = cleanNum(r['Low']  ?? r['NSE_Low']  ?? r['Low Price']);
+      const close = cleanNum(r['Close'] ?? r['NSE_Close'] ?? r['Close Price']);
+      const vwap = cleanNum(r['VWAP'] ?? r['NSE_Avg_Price'] ?? r['Average Price'] ?? r['WAP']);
+      const vol = cleanNum(r['Volume'] ?? r['Combined_Volume'] ?? r['Total Traded Quantity']) || 0;
+      const dlyVol = cleanNum(r['Dly.Volume'] ?? r['Combined_Deliverable_Qty'] ?? r['Deliverable Qty']) || 0;
+      const trades = cleanNum(r['Trades'] ?? r['Combined_Trades'] ?? r['No. of Trades']) || 0;
+      const dlyPct = cleanNum(r['Ttl.Dly-%'] ?? r['Combined_Delivery_Pct']) || (vol > 0 ? (100 * dlyVol / vol) : 0);
+      const tradeRatio = cleanNum(r['Trade-ratio']) || (trades > 0 ? (vol / trades) : 0);
+      return { date: normalizeDate(r['Date']), open, high, low, close, vwap, vol, dlyVol, trades, dlyPct, tradeRatio };
+    }).filter(d => d.date && !isNaN(d.close)).sort((a, b) => a.date.localeCompare(b.date));
+
+    priceAdjustments = loadedAdjustments;
+    closeModal('file-modal');
+    setChartDataset(symbol, 'NSE + BSE', parsed);
+  } catch (e) {
+    alert('Error loading file: ' + e.message);
+  }
+}
+
+function setChartDataset(symbol, modeTag, data) {
+  rawData = data;
+  document.getElementById('chart-symbol-label').textContent = symbol;
+  document.getElementById('chart-mode-label').textContent = modeTag;
+  document.getElementById('empty-state').style.display = data.length ? 'none' : 'flex';
+  const metaEl = document.getElementById('script-meta-line');
+  if (metaEl) {
+    if (data.length) {
+      const sDt = data[0].date;
+      const eDt = data[data.length - 1].date;
+      metaEl.innerHTML = `Start: <b>${sDt}</b> | End: <b>${eDt}</b> | Days: <b>${data.length}</b>`;
+      const cs = document.getElementById('custom-start-date');
+      const ce = document.getElementById('custom-end-date');
+      if (cs && !cs.value) cs.value = sDt;
+      if (ce && !ce.value) ce.value = eDt;
+    } else {
+      metaEl.innerHTML = `Start: <b>--</b> | End: <b>--</b> | Days: <b>0</b>`;
+    }
+  }
+  currentTimespan = (data.length > 250) ? '1Y' : 'Full';
+  applyPriceAdjustmentsToData();
+  applyTimespan(currentTimespan);
+}
+
+function applyPriceAdjustmentsToData() {
+  document.getElementById('adj-active-badge').style.display = priceAdjustments.length ? 'inline-block' : 'none';
+  if (!priceAdjustments.length) {
+    adjustedFullData = rawData.map(d => ({ ...d }));
+  } else {
+    adjustedFullData = rawData.map(d => {
+      let mult = 1;
+      for (const adj of priceAdjustments) {
+        if (d.date < adj.exDate) mult *= adj.factor;
+      }
+      return {
+        ...d,
+        open: d.open * mult,
+        high: d.high * mult,
+        low: d.low * mult,
+        close: d.close * mult,
+        vwap: isNaN(d.vwap) ? NaN : d.vwap * mult
+      };
+    });
+  }
+  syncScopedDataset();
+}
+
+function syncScopedDataset() {
+  if (!adjustedFullData.length) {
+    allData = [];
+    viewStart = 0;
+    viewEnd = 0;
+    return;
+  }
+  const s = Math.max(0, Math.min(adjustedFullData.length - 1, scopeStartIdx));
+  const e = Math.max(s, Math.min(adjustedFullData.length - 1, scopeEndIdx));
+  if (dateRangeMode === 'system') {
+    allData = adjustedFullData.slice(s, e + 1);
+    viewStart = 0;
+    viewEnd = allData.length - 1;
+  } else {
+    allData = adjustedFullData;
+    viewStart = s;
+    viewEnd = e;
+  }
+}
+
+// Corporate Action Price Adjustment UI
+function onAdjTypeChange() {
+  const t = document.getElementById('adj-type').value;
+  document.getElementById('adj-ratio-wrap').style.display = t === 'bonus' ? 'inline-flex' : 'none';
+  document.getElementById('adj-split-wrap').style.display = t === 'split' ? 'inline-flex' : 'none';
+  document.getElementById('adj-custom-wrap').style.display = t === 'rights' ? 'inline-flex' : 'none';
+  previewAdjFactor();
+}
+
+function computeAdjFactorFromInputs() {
+  const t = document.getElementById('adj-type').value;
+  if (t === 'rights') {
+    const f = parseFloat(document.getElementById('adj-custom-factor').value);
+    return (!isNaN(f) && f > 0) ? f : 1;
+  }
+  if (t === 'split') {
+    const n = parseFloat(document.getElementById('adj-split-n').value) || 2;
+    return n > 0 ? (1 / n) : 1;
+  }
+  const a = parseFloat(document.getElementById('adj-a').value) || 1;
+  const b = parseFloat(document.getElementById('adj-b').value) || 1;
+  if (t === 'bonus') return b / (a + b);
+  return 1;
+}
+
+function previewAdjFactor() {
+  const f = computeAdjFactorFromInputs();
+  document.getElementById('adj-factor-preview').textContent = `Factor: ${f.toFixed(4)}`;
+}
+
+function openDatePickerById(id) {
+  const inp = document.getElementById(id);
+  if (!inp) return;
+  if (typeof inp.showPicker === 'function') {
+    try { inp.showPicker(); } catch (e) { inp.focus(); }
+  } else {
+    inp.focus();
+  }
+}
+
+function openAdjCalendar() {
+  openDatePickerById('adj-date');
+}
+
+async function persistAdjustmentsToCsv() {
+  const statusEl = document.getElementById('adj-save-status');
+  if (!currentLoadedFilename) {
+    if (statusEl) statusEl.textContent = 'Applied in memory (load or save a merged CSV in Google Drive / Price-Volume-Chart to persist).';
+    return;
+  }
+  try {
+    const res = await fetch('/api/pv/save-adjustments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: currentLoadedFilename,
+        adjustments: priceAdjustments.map(a => ({ exDate: a.exDate, label: a.label, factor: a.factor }))
+      })
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to save adjustments');
+    if (statusEl) statusEl.textContent = `✅ Saved ${json.count} Ex-Date adjustment(s) to ${json.filename}`;
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `⚠ Could not save to CSV: ${err.message}`;
+  }
+}
+
+function addPriceAdjustment(silent = false) {
+  const exDate = document.getElementById('adj-date').value;
+  if (!exDate) {
+    if (!silent) alert('Please select an Ex-Date from the calendar.');
+    return false;
+  }
+  const t = document.getElementById('adj-type').value;
+  const factor = computeAdjFactorFromInputs();
+  const a = document.getElementById('adj-a').value;
+  const b = document.getElementById('adj-b').value;
+  const splitN = document.getElementById('adj-split-n').value;
+  const label = t === 'bonus' ? `Bonus ${a}:${b}` : (t === 'split' ? `Split 1→${splitN}` : `Rights/Factor ${factor.toFixed(4)}`);
+
+  if (editingAdjId !== null) {
+    priceAdjustments = priceAdjustments.filter(x => x.id !== editingAdjId && x.exDate !== exDate);
+    editingAdjId = null;
+  } else {
+    priceAdjustments = priceAdjustments.filter(x => x.exDate !== exDate);
+  }
+  priceAdjustments.push({ id: Date.now(), exDate, type: t, label, factor });
+  document.getElementById('adj-date').value = '';
+  const btn = document.getElementById('btn-adj-submit');
+  if (btn) btn.textContent = '+ Add & Apply';
+  renderAdjustmentsList();
+  applyPriceAdjustmentsToData();
+  renderAll();
+  persistAdjustmentsToCsv();
+  return true;
+}
+
+function editPriceAdjustment(id) {
+  const adj = priceAdjustments.find(a => a.id === id);
+  if (!adj) return;
+  editingAdjId = id;
+  document.getElementById('adj-date').value = adj.exDate;
+
+  const lbl = adj.label || '';
+  if (lbl.startsWith('Bonus ')) {
+    document.getElementById('adj-type').value = 'bonus';
+    const m = lbl.match(/Bonus\s+([\d.]+):([\d.]+)/);
+    if (m) { document.getElementById('adj-a').value = m[1]; document.getElementById('adj-b').value = m[2]; }
+  } else if (lbl.startsWith('Split ')) {
+    document.getElementById('adj-type').value = 'split';
+    const m = lbl.match(/Split\s+1→([\d.]+)/);
+    if (m) { document.getElementById('adj-split-n').value = m[1]; }
+  } else {
+    document.getElementById('adj-type').value = 'rights';
+    document.getElementById('adj-custom-factor').value = adj.factor;
+  }
+  onAdjTypeChange();
+  const btn = document.getElementById('btn-adj-submit');
+  if (btn) btn.textContent = '💾 Update & Apply';
+}
+
+function applyAndCloseChartSettings() {
+  const exDate = document.getElementById('adj-date').value;
+  if (exDate) addPriceAdjustment(true);
+  closeModal('chart-settings-modal');
+}
+
+function removePriceAdjustment(id) {
+  if (editingAdjId === id) {
+    editingAdjId = null;
+    document.getElementById('adj-date').value = '';
+    const btn = document.getElementById('btn-adj-submit');
+    if (btn) btn.textContent = '+ Add & Apply';
+  }
+  priceAdjustments = priceAdjustments.filter(a => a.id !== id);
+  renderAdjustmentsList();
+  applyPriceAdjustmentsToData();
+  renderAll();
+  persistAdjustmentsToCsv();
+}
+
+function clearAllAdjustments() {
+  editingAdjId = null;
+  priceAdjustments = [];
+  document.getElementById('adj-date').value = '';
+  const btn = document.getElementById('btn-adj-submit');
+  if (btn) btn.textContent = '+ Add & Apply';
+  renderAdjustmentsList();
+  applyPriceAdjustmentsToData();
+  renderAll();
+  persistAdjustmentsToCsv();
+}
+
+function renderAdjustmentsList() {
+  const wrap = document.getElementById('adj-list-wrap');
+  if (!priceAdjustments.length) {
+    wrap.innerHTML = `<div style="font-size:11px;color:var(--muted);">No corporate action adjustments active.</div>`;
+    return;
+  }
+  wrap.innerHTML = priceAdjustments.map(a => `
+    <div class="sub-item-row" style="padding:5px 8px;">
+      <span><b>${a.exDate}</b> — ${a.label} (×${Number(a.factor).toFixed(4)})</span>
+      <span class="row-gap">
+        <button class="btn-action" style="padding:2px 7px;" onclick="editPriceAdjustment(${a.id})" title="Edit this Ex-Date adjustment">✎ Edit</button>
+        <button class="btn-action" style="padding:2px 6px;color:#ef4444;border-color:#ef4444;" onclick="removePriceAdjustment(${a.id})" title="Delete">✕</button>
+      </span>
+    </div>
+  `).join('');
+}
+
+// =========================================================
+// 6. MATH & HELPERS
+// =========================================================
+function setDateRangeMode(mode) {
+  dateRangeMode = mode;
+  document.getElementById('dr-mode-display').classList.toggle('active', mode === 'display');
+  document.getElementById('dr-mode-system').classList.toggle('active', mode === 'system');
+  const desc = document.getElementById('dr-mode-desc');
+  if (desc) {
+    desc.innerHTML = mode === 'system'
+      ? '<b>System:</b> Hard-slices data to [Start, End] only. All indicators (SMA, Quartile, SD, Profiles) &amp; zoom/pan are strictly limited to this period.'
+      : '<b>Display:</b> Sets initial visible window; full dataset remains accessible for pan, zoom &amp; indicators.';
+  }
+  if (adjustedFullData.length) {
+    applyTimespan(currentTimespan);
+  }
+}
+
+function setCustomInputsEnabled(enabled) {
+  const box = document.getElementById('custom-date-box');
+  if (box) box.style.opacity = enabled ? '1' : '0.45';
+  ['custom-start-date', 'custom-end-date', 'btn-cal-start', 'btn-cal-end', 'btn-apply-custom'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !enabled;
+  });
+}
+
+function selectCustomModeInModal() {
+  document.querySelectorAll('#date-preset-grid [data-span]').forEach(el => {
+    el.classList.toggle('selected', el.getAttribute('data-span') === 'Custom');
+  });
+  setCustomInputsEnabled(true);
+}
+
+function openDateRangeModal() {
+  document.getElementById('dr-mode-display').classList.toggle('active', dateRangeMode === 'display');
+  document.getElementById('dr-mode-system').classList.toggle('active', dateRangeMode === 'system');
+  document.querySelectorAll('#date-preset-grid [data-span]').forEach(el => {
+    el.classList.toggle('selected', el.getAttribute('data-span') === currentTimespan);
+  });
+  setCustomInputsEnabled(currentTimespan === 'Custom');
+  openModal('date-range-modal');
+}
+
+function selectPresetTimespan(span) {
+  currentTimespan = span;
+  setCustomInputsEnabled(false);
+  applyTimespan(span);
+  closeModal('date-range-modal');
+}
+
+function updateDateRangeButtonLabel(label) {
+  const btn = document.getElementById('btn-date-range');
+  if (!btn) return;
+  btn.textContent = dateRangeMode === 'system' ? `📅 ${label} [SYS]` : `📅 ${label}`;
+}
+
+function applyTimespan(span) {
+  currentTimespan = span;
+  if (span !== 'Custom') updateDateRangeButtonLabel(span);
+  document.querySelectorAll('#date-preset-grid [data-span]').forEach(el => {
+    el.classList.toggle('selected', el.getAttribute('data-span') === span);
+  });
+  if (!adjustedFullData.length) return;
+  if (span === 'Custom') {
+    applyCustomDateRange();
+    return;
+  }
+  const n = adjustedFullData.length;
+  const daysMap = { '1M': 22, '3M': 65, '6M': 130, '9M': 190, '1Y': 252, '2Y': 504, '3Y': 756, 'Full': n };
+  const count = Math.min(n, daysMap[span] || n);
+  scopeStartIdx = Math.max(0, n - count);
+  scopeEndIdx = n - 1;
+  syncScopedDataset();
+  renderAll();
+}
+
+function applyCustomDateRange() {
+  if (!adjustedFullData.length) return;
+  const sVal = document.getElementById('custom-start-date').value;
+  const eVal = document.getElementById('custom-end-date').value;
+  let sIdx = 0;
+  let eIdx = adjustedFullData.length - 1;
+  if (sVal) {
+    const found = adjustedFullData.findIndex(d => d.date >= sVal);
+    if (found !== -1) sIdx = found;
+  }
+  if (eVal) {
+    for (let i = adjustedFullData.length - 1; i >= 0; i--) {
+      if (adjustedFullData[i].date <= eVal) { eIdx = i; break; }
+    }
+  }
+  if (eIdx < sIdx) {
+    alert('End date must be on or after Start date (within available data range).');
+    return;
+  }
+  currentTimespan = 'Custom';
+  updateDateRangeButtonLabel(`${sVal || adjustedFullData[sIdx].date} → ${eVal || adjustedFullData[eIdx].date}`);
+  document.querySelectorAll('#date-preset-grid [data-span]').forEach(el => {
+    el.classList.toggle('selected', el.getAttribute('data-span') === 'Custom');
+  });
+  scopeStartIdx = sIdx;
+  scopeEndIdx = eIdx;
+  syncScopedDataset();
+  closeModal('date-range-modal');
+  renderAll();
+}
+
+function resetZoom() {
+  rightEmptySlots = 22;
+  yScaleMultipliers = {};
+  yPanOffsets = {};
+  applyTimespan(currentTimespan);
+}
+
+function shiftChartHorizontally(deltaSlots) {
+  if (!allData.length) return;
+  const maxSlots = Math.max(60, Math.round((viewEnd - viewStart + 1) * 1.5));
+  rightEmptySlots = Math.max(0, Math.min(maxSlots, rightEmptySlots + deltaSlots));
+  renderAll();
+}
+
+function calcSMA(arr, period) {
+  const out = new Array(arr.length).fill(null);
+  let sum = 0, vc = 0;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] !== null && !isNaN(arr[i])) { sum += arr[i]; vc++; }
+    if (i >= period && arr[i - period] !== null && !isNaN(arr[i - period])) { sum -= arr[i - period]; vc--; }
+    if (i >= period - 1 && vc === period) out[i] = sum / period;
+  }
+  return out;
+}
+
+function calcEMA(arr, period) {
+  const out = new Array(arr.length).fill(null);
+  const k = 2 / (period + 1);
+  let ema = null;
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i];
+    if (v === null || isNaN(v)) continue;
+    if (ema === null) {
+      if (i >= period - 1) {
+        let s = 0, c = 0;
+        for (let j = i - period + 1; j <= i; j++) if (arr[j] !== null && !isNaN(arr[j])) { s += arr[j]; c++; }
+        if (c === period) { ema = s / period; out[i] = ema; }
+      }
+    } else {
+      ema = v * k + ema * (1 - k);
+      out[i] = ema;
+    }
+  }
+  return out;
+}
+
+function calcQuartiles(sorted) {
+  const len = sorted.length;
+  if (!len) return null;
+  const qAt = p => {
+    const pos = (len - 1) * p;
+    const lo = Math.floor(pos), hi = Math.ceil(pos);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  };
+  const q0 = qAt(0.10), q1 = qAt(0.25), q2 = qAt(0.5), q3 = qAt(0.75), q4 = qAt(0.90);
+  const iqr = sorted.filter(v => v >= q1 && v <= q3);
+  const mn = iqr.length ? iqr.reduce((a, b) => a + b, 0) / iqr.length : sorted.reduce((a, b) => a + b, 0) / len;
+  return { q0, q1, q2, q3, q4, mn };
+}
+
+function fmtCompact(v) {
+  if (v === null || isNaN(v)) return '--';
+  const av = Math.abs(v);
+  if (av >= 1e7) return (v / 1e7).toFixed(2) + 'Cr';
+  if (av >= 1e5) return (v / 1e5).toFixed(2) + 'L';
+  if (av >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+  return Math.round(v).toLocaleString();
+}
+
+function hexToHsl(hex) {
+  let r = 0, g = 240, b = 255;
+  if (hex && hex.startsWith('#')) {
+    let c = hex.substring(1);
+    if (c.length === 3) c = c.split('').map(x => x + x).join('');
+    r = parseInt(c.substring(0, 2), 16) || 0;
+    g = parseInt(c.substring(2, 4), 16) || 0;
+    b = parseInt(c.substring(4, 6), 16) || 0;
+  }
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+}
+
+// =========================================================
+// 7. LEDGER-DESKTOP EXACT CANVAS RENDERING
+// =========================================================
+const PAD = { left: 10, right: 64, top: 24, bottom: 20 };
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function setupHiDPI(canvas) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(100, Math.floor(rect.width));
+  const h = Math.max(50, Math.floor(rect.height));
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function drawGorgeousBar(ctx, xLeft, yTop, barW, barH, baseHex, isPositive, barIdx, totalBars) {
+  if (barH <= 0 || barW <= 0) return;
+  const [baseH, baseS] = hexToHsl(baseHex);
+  const sat = Math.max(78, baseS || 85);
+  const frac = totalBars > 1 ? (barIdx / (totalBars - 1)) : 0;
+  const h1 = isPositive ? (baseH + Math.round(frac * 72)) % 360 : 350;
+  const h2 = isPositive ? (h1 + 32) % 360 : 12;
+  const h3 = isPositive ? (h1 + 64) % 360 : 332;
+
+  const grad = isPositive
+    ? ctx.createLinearGradient(xLeft, yTop, xLeft, yTop + barH)
+    : ctx.createLinearGradient(xLeft, yTop + barH, xLeft, yTop);
+
+  grad.addColorStop(0.0, `hsla(${h1}, ${sat}%, 65%, 0.72)`);
+  grad.addColorStop(0.5, `hsla(${h2}, ${sat}%, 54%, 0.48)`);
+  grad.addColorStop(1.0, `hsla(${h3}, ${Math.max(70, sat - 8)}%, 42%, 0.18)`);
+
+  ctx.save();
+  ctx.fillStyle = grad;
+  if (barW >= 4 && barH >= 4 && typeof ctx.roundRect === 'function') {
+    ctx.beginPath();
+    ctx.roundRect(xLeft, yTop, barW, barH, isPositive ? [4, 4, 0, 0] : [0, 0, 4, 4]);
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${h1}, 95%, 72%, 0.75)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  } else {
+    ctx.fillRect(xLeft, yTop, barW, barH);
+  }
+  ctx.restore();
+}
+
+function updateChartPaneHeights() {
+  const chartStack = document.getElementById('chart-stack');
+  if (!chartStack) return;
+  const S = activeSubplots.length;
+  const mwCard = document.getElementById('mw-price-card');
+  const subContainer = document.getElementById('subwindows-container');
+  const mainSplitter = document.getElementById('main-sub-splitter');
+
+  if (maximizedPane) {
+    if (mwCard) {
+      mwCard.style.display = (maximizedPane === 'main') ? 'flex' : 'none';
+      if (maximizedPane === 'main') mwCard.style.height = '100%';
+    }
+    if (mainSplitter) mainSplitter.style.display = 'none';
+    if (subContainer) {
+      subContainer.style.display = (maximizedPane !== 'main') ? 'flex' : 'none';
+      subContainer.style.height = (maximizedPane !== 'main') ? '100%' : '0px';
+    }
+    activeSubplots.forEach(id => {
+      const card = document.getElementById(`sub-pane-${id}`);
+      if (card) {
+        card.style.display = (maximizedPane === id) ? 'flex' : 'none';
+        if (maximizedPane === id) card.style.height = '100%';
+      }
+    });
+    document.querySelectorAll('#subwindows-container .pane-splitter').forEach(sp => sp.style.display = 'none');
+    return;
+  }
+
+  if (mwCard) mwCard.style.display = 'flex';
+  if (mainSplitter) mainSplitter.style.display = 'flex';
+  if (subContainer) subContainer.style.display = S > 0 ? 'flex' : 'none';
+  activeSubplots.forEach(id => {
+    const card = document.getElementById(`sub-pane-${id}`);
+    if (card) card.style.display = 'flex';
+  });
+  document.querySelectorAll('#subwindows-container .pane-splitter').forEach(sp => sp.style.display = 'flex');
+
+  const stackH = chartStack.clientHeight || 600;
+
+  if (window.innerWidth <= 768) {
+    const mobileSubH = 125;
+    const minMainH = 150;
+    const maxMainH = Math.max(minMainH, stackH - (S > 0 ? 80 : 0));
+    let mainH = S === 0 ? stackH : (S === 1 ? Math.round(stackH * 0.52) : Math.round(stackH * 0.40));
+    mainH = Math.max(minMainH, Math.min(maxMainH, mainH));
+    if (mwCard) { mwCard.style.height = `${mainH}px`; mwCard.style.minHeight = `${minMainH}px`; }
+    if (subContainer) { subContainer.style.overflowY = 'auto'; subContainer.style.flex = '1 1 0'; }
+    activeSubplots.forEach(id => {
+      const card = document.getElementById(`sub-pane-${id}`);
+      if (card) { card.style.height = `${mobileSubH}px`; card.style.minHeight = `${mobileSubH}px`; }
+    });
+    return;
+  }
+
+  const totalSplitterH = S > 0 ? ((S * 6) + 12) : 0;
+  const netH = Math.max(120, stackH - totalSplitterH);
+
+  if (S === 0) {
+    if (mwCard) mwCard.style.height = `${customPaneHeights['main'] || stackH}px`;
+    if (subContainer) subContainer.style.height = '0px';
+  } else if (S === 1) {
+    const mainH = customPaneHeights['main'] || Math.round(netH * 0.60);
+    const subH = customPaneHeights[activeSubplots[0]] || (netH - mainH);
+    if (mwCard) mwCard.style.height = `${mainH}px`;
+    const card = document.getElementById(`sub-pane-${activeSubplots[0]}`);
+    if (card) card.style.height = `${subH}px`;
+  } else if (S === 2) {
+    const mainH = customPaneHeights['main'] || Math.round(netH * 0.50);
+    const eachSub = Math.round((netH - mainH) / 2);
+    if (mwCard) mwCard.style.height = `${mainH}px`;
+    activeSubplots.forEach((id, i) => {
+      const card = document.getElementById(`sub-pane-${id}`);
+      if (card) card.style.height = `${customPaneHeights[id] || (i === 1 ? (netH - mainH - eachSub) : eachSub)}px`;
+    });
+  } else if (S === 3) {
+    const mainH = customPaneHeights['main'] || Math.round(netH * 0.40);
+    const rem = netH - mainH;
+    const eachSub = Math.round(rem / 3);
+    if (mwCard) mwCard.style.height = `${mainH}px`;
+    activeSubplots.forEach((id, i) => {
+      const card = document.getElementById(`sub-pane-${id}`);
+      if (card) card.style.height = `${customPaneHeights[id] || (i === 2 ? (rem - 2 * eachSub) : eachSub)}px`;
+    });
+  } else if (S === 4) {
+    const mainH = customPaneHeights['main'] || Math.round(netH * 0.28);
+    const rem = netH - mainH;
+    const eachSub = Math.round(rem / 4);
+    if (mwCard) mwCard.style.height = `${mainH}px`;
+    activeSubplots.forEach((id, i) => {
+      const card = document.getElementById(`sub-pane-${id}`);
+      if (card) card.style.height = `${customPaneHeights[id] || (i === 3 ? (rem - 3 * eachSub) : eachSub)}px`;
+    });
+  } else {
+    // S === 5: Main window ~25%, all sub-windows stacked & scrollable
+    const mainH = customPaneHeights['main'] || Math.max(160, Math.round(stackH * 0.25));
+    if (mwCard) mwCard.style.height = `${mainH}px`;
+    const eachSub = Math.max(130, Math.round(stackH * 0.18));
+    activeSubplots.forEach(id => {
+      const card = document.getElementById(`sub-pane-${id}`);
+      if (card) {
+        const h = customPaneHeights[id] || eachSub;
+        card.style.height = `${h}px`;
+        card.style.minHeight = `${Math.min(60, h)}px`;
+      }
+    });
+  }
+}
+
+let isSplitterDragging = false;
+let activeSplitIdx = -1;
+let splitterStartY = 0;
+let abovePaneInitialH = 0;
+let belowPaneInitialH = 0;
+let abovePaneEl = null;
+let belowPaneEl = null;
+let abovePaneKey = null;
+let belowPaneKey = null;
+
+function startPaneBottomResize(e, paneKey) {
+  if (e.cancelable) e.preventDefault();
+  e.stopPropagation();
+  isSplitterDragging = true;
+  splitterStartY = (e.touches && e.touches.length) ? e.touches[0].clientY : e.clientY;
+  abovePaneKey = paneKey;
+  abovePaneEl = document.getElementById(paneKey === 'main' ? 'mw-price-card' : `sub-pane-${paneKey}`);
+  belowPaneKey = null;
+  belowPaneEl = null;
+  if (abovePaneEl) abovePaneInitialH = abovePaneEl.clientHeight;
+  document.body.style.cursor = 'ns-resize';
+}
+
+function adjustPaneHeight(paneKey, deltaPx) {
+  const el = document.getElementById(paneKey === 'main' ? 'mw-price-card' : `sub-pane-${paneKey}`);
+  if (!el) return;
+  const newH = Math.max(60, el.clientHeight + deltaPx);
+  el.style.height = `${newH}px`;
+  el.style.minHeight = `${Math.min(60, newH)}px`;
+  customPaneHeights[paneKey] = newH;
+  renderAll();
+}
+
+function startSplitterDrag(e, splitIdx) {
+  if (e.cancelable) e.preventDefault();
+  e.stopPropagation();
+  isSplitterDragging = true;
+  activeSplitIdx = splitIdx;
+  splitterStartY = (e.touches && e.touches.length) ? e.touches[0].clientY : e.clientY;
+
+  if (splitIdx === 0) {
+    abovePaneKey = 'main';
+    abovePaneEl = document.getElementById('mw-price-card');
+    belowPaneKey = activeSubplots[0] || null;
+    belowPaneEl = belowPaneKey ? document.getElementById(`sub-pane-${belowPaneKey}`) : null;
+  } else {
+    abovePaneKey = activeSubplots[splitIdx - 1] || null;
+    abovePaneEl = abovePaneKey ? document.getElementById(`sub-pane-${abovePaneKey}`) : null;
+    belowPaneKey = activeSubplots[splitIdx] || null;
+    belowPaneEl = belowPaneKey ? document.getElementById(`sub-pane-${belowPaneKey}`) : null;
+  }
+  if (abovePaneEl) abovePaneInitialH = abovePaneEl.clientHeight;
+  if (belowPaneEl) belowPaneInitialH = belowPaneEl.clientHeight;
+  document.body.style.cursor = 'row-resize';
+}
+
+function rebuildSubplotsDOM() {
+  const container = document.getElementById('subwindows-container');
+  const mainCard = document.getElementById('mw-price-card');
+  const splitter = document.getElementById('main-sub-splitter');
+  if (splitter) {
+    splitter.onmousedown = (e) => startSplitterDrag(e, 0);
+    splitter.ontouchstart = (e) => startSplitterDrag(e, 0);
+  }
+
+  container.innerHTML = '';
+  document.getElementById('active-sub-count').textContent = activeSubplots.length;
+
+  if (activeSubplots.length === 0) {
+    mainCard.classList.add('only-main');
+    updateChartPaneHeights();
+    return;
+  }
+
+  mainCard.classList.remove('only-main');
+
+  activeSubplots.forEach((id, idx) => {
+    const def = SUBPLOT_DEFS.find(d => d.id === id);
+    if (!def) return;
+    if (idx > 0) {
+      const sp = document.createElement('div');
+      sp.className = 'pane-splitter';
+      sp.innerHTML = '<div class="splitter-pill"></div>';
+      sp.onmousedown = (e) => startSplitterDrag(e, idx);
+      sp.ontouchstart = (e) => startSplitterDrag(e, idx);
+      container.appendChild(sp);
+    }
+    const card = document.createElement('div');
+    card.className = `window-card ${def.borderClass}`;
+    card.id = `sub-pane-${id}`;
+
+    const col = subConfigs[id].color || cssVar(def.colorVar);
+    card.innerHTML = `
+      <div class="window-header">
+        <span class="param-clickable-title" onclick="openSubSettingsModal('${id}')" title="Click to configure Quartile / SD / SMA">
+          <span style="color:${col};">${def.name.toUpperCase()}</span>
+          <span>⚙</span>
+        </span>
+        <button class="btn-win-tool" onclick="toggleMaximizePane('${id}')" title="Maximize / Restore">⛶</button>
+      </div>
+      <button class="btn-close-sub" onclick="closeSubplot('${id}')" title="Close ${def.name} subplot">✕</button>
+      <div class="canvas-container"><canvas id="cv-sub-${id}"></canvas></div>
+    `;
+    container.appendChild(card);
+    attachCanvasEvents(card.querySelector('canvas'), id);
+  });
+
+  // Bottom-most splitter so the lowest subwindow can also be resized freely
+  const bottomSp = document.createElement('div');
+  bottomSp.className = 'pane-splitter';
+  bottomSp.style.height = '12px';
+  bottomSp.style.background = 'rgba(56, 189, 248, 0.08)';
+  bottomSp.style.borderTop = '1px solid rgba(56, 189, 248, 0.25)';
+  bottomSp.title = 'Drag up/down to resize bottom subwindow';
+  bottomSp.innerHTML = '<div class="splitter-pill" style="width:56px;height:3px;background:#38bdf8;"></div>';
+  bottomSp.onmousedown = (e) => startSplitterDrag(e, activeSubplots.length);
+  bottomSp.ontouchstart = (e) => startSplitterDrag(e, activeSubplots.length);
+  container.appendChild(bottomSp);
+
+  updateChartPaneHeights();
+}
+
+function closeSubplot(id) {
+  if (maximizedPane === id) maximizedPane = null;
+  activeSubplots = activeSubplots.filter(x => x !== id);
+  rebuildSubplotsDOM();
+  renderAll();
+}
+
+function renderAll() {
+  if (!allData.length) return;
+  renderMainPrice();
+  activeSubplots.forEach((id, idx) => renderSubplot(id, idx === activeSubplots.length - 1));
+  updateSlimRibbon();
+}
+
+function renderMainPrice() {
+  const cv = document.getElementById('cv-main');
+  if (!cv) return;
+  const { ctx, w, h } = setupHiDPI(cv);
+  ctx.clearRect(0, 0, w, h);
+
+  const slice = allData.slice(viewStart, viewEnd + 1);
+  if (!slice.length) return;
+
+  const padBottom = activeSubplots.length === 0 ? 22 : 8;
+  const chartW = w - PAD.left - PAD.right;
+  const chartH = h - PAD.top - padBottom;
+
+  let minP = Infinity, maxP = -Infinity;
+  const visCloses = [];
+  for (let i = viewStart; i <= viewEnd; i++) {
+    const d = allData[i];
+    if (d.low < minP) minP = d.low;
+    if (d.high > maxP) maxP = d.high;
+    if (!isNaN(d.close)) visCloses.push(d.close);
+  }
+  const baseRange = (maxP - minP) || 1;
+  const midP = (maxP + minP) / 2 + (yPanOffsets['main'] || 0);
+  const scaledHalf = ((baseRange * 1.12) / 2) / (yScaleMultipliers['main'] || 1.0);
+  minP = midP - scaledHalf;
+  maxP = midP + scaledHalf;
+
+  const totalSlots = slice.length + rightEmptySlots;
+  const getX = idx => PAD.left + ((idx + 0.5) / totalSlots) * chartW;
+  const getY = val => PAD.top + ((maxP - val) / (maxP - minP)) * chartH;
+
+  drawAxisWithoutHorizontalGrid(ctx, w, h, chartW, chartH, minP, maxP, v => v.toFixed(2), PAD.top, padBottom);
+
+  if (mainConfig.showVpvr || mainConfig.showDvpvr) {
+    drawVolumeProfiles(ctx, slice, w, chartW, chartH, minP, maxP, PAD.top);
+  }
+
+  const bull = mainConfig.bullColor || cssVar('--bull-color');
+  const bear = mainConfig.bearColor || cssVar('--bear-color');
+  const stepW = chartW / totalSlots;
+  const bodyW = Math.max(1.5, Math.min(14, stepW * 0.68));
+
+  for (let i = 0; i < slice.length; i++) {
+    const d = slice[i];
+    const x = getX(i);
+    const col = d.close >= d.open ? bull : bear;
+    const yH = getY(d.high), yL = getY(d.low), yO = getY(d.open), yC = getY(d.close);
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = Math.max(1, Math.min(2, stepW * 0.14));
+
+    if (mainConfig.chartType === 'candle') {
+      ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
+      ctx.fillRect(x - bodyW / 2, Math.min(yO, yC), bodyW, Math.max(1.5, Math.abs(yC - yO)));
+    } else {
+      const tick = Math.max(2, bodyW * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(x, yH); ctx.lineTo(x, yL);
+      ctx.moveTo(x - tick, yO); ctx.lineTo(x, yO);
+      ctx.moveTo(x, yC); ctx.lineTo(x + tick, yC);
+      ctx.stroke();
+    }
+  }
+
+  // Quartile Plot on Main Price Chart (includes Q0 10th & Q4 90th percentiles)
+  let priceQStats = null;
+  if (mainConfig.showQuartile && visCloses.length) {
+    priceQStats = calcQuartiles([...visCloses].sort((a, b) => a - b));
+    drawQuartileOverlay(ctx, w, h, getY, priceQStats, PAD.top, padBottom, true);
+  }
+
+  if (shiftZoomStart !== null && shiftZoomEnd !== null) {
+    const x1 = Math.min(shiftZoomStart, shiftZoomEnd), x2 = Math.max(shiftZoomStart, shiftZoomEnd);
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.14)';
+    ctx.fillRect(x1, PAD.top, x2 - x1, chartH);
+    ctx.strokeStyle = cssVar('--color-price');
+    ctx.strokeRect(x1, PAD.top, x2 - x1, chartH);
+  }
+
+  drawXAxisDates(ctx, w, h, slice, getX, padBottom, 'top');
+  if (activeSubplots.length === 0) drawXAxisDates(ctx, w, h, slice, getX, padBottom, 'bottom');
+
+  if (hoverIdx >= 0 && hoverIdx < slice.length) {
+    const cx = getX(hoverIdx);
+    const pt = slice[hoverIdx];
+    drawCrosshair(ctx, cx, w, h, hoverPane === 'main' ? hoverY : null, PAD.top, padBottom);
+    if (hoverPane === 'main' && hoverY !== null) {
+      const pVal = maxP - ((hoverY - PAD.top) / chartH) * (maxP - minP);
+      drawYAxisPill(ctx, w, hoverY, pVal.toFixed(2), PAD.top, padBottom);
+      if (tooltipsEnabled) {
+        const isUp = pt.close >= pt.open;
+        const tipCol = isUp ? bull : bear;
+        const leftCols = [
+          { label: 'Date', val: pt.date, bold: true },
+          { label: 'Open', val: '₹' + pt.open.toFixed(2), color: tipCol },
+          { label: 'High', val: '₹' + pt.high.toFixed(2), color: tipCol },
+          { label: 'Low',  val: '₹' + pt.low.toFixed(2),  color: tipCol },
+          { label: 'Close', val: '₹' + pt.close.toFixed(2), color: tipCol, bold: true }
+        ];
+        const rightCols = [];
+        if (!isNaN(pt.vwap)) rightCols.push({ label: 'VWAP', val: '₹' + pt.vwap.toFixed(2) });
+        if (priceQStats) {
+          rightCols.push({ label: 'Q4', val: '₹' + priceQStats.q4.toFixed(2), color: '#cc5500' });
+          rightCols.push({ label: 'Q3', val: '₹' + priceQStats.q3.toFixed(2), color: cssVar('--q3-color') });
+          rightCols.push({ label: 'Q2', val: '₹' + priceQStats.q2.toFixed(2), color: cssVar('--q2-color') });
+          rightCols.push({ label: 'Mn', val: '₹' + priceQStats.mn.toFixed(2), color: cssVar('--mn-color') });
+          rightCols.push({ label: 'Q1', val: '₹' + priceQStats.q1.toFixed(2), color: cssVar('--q1-color') });
+          rightCols.push({ label: 'Q0', val: '₹' + priceQStats.q0.toFixed(2), color: '#0b6623' });
+        }
+        drawWindowFloatingTooltip(ctx, cx, hoverY, w, h, rightCols.length ? { left: leftCols, right: rightCols } : leftCols, cssVar('--color-price'), PAD.top, padBottom);
+      }
+    }
+    drawXAxisPill(ctx, w, h, cx, pt.date, padBottom, 'top');
+    if (activeSubplots.length === 0) drawXAxisPill(ctx, w, h, cx, pt.date, padBottom, 'bottom');
+  }
+}
+
+function drawVolumeProfiles(ctx, slice, w, chartW, chartH, minP, maxP, padTop) {
+  const bins = Math.max(15, Math.min(120, mainConfig.vpBins || 60));
+  const volBins = new Array(bins).fill(0);
+  const dlyBins = new Array(bins).fill(0);
+  const span = maxP - minP;
+  if (span <= 0) return;
+
+  for (const d of slice) {
+    const mid = (d.high + d.low + d.close) / 3;
+    let b = Math.max(0, Math.min(bins - 1, Math.floor(((mid - minP) / span) * bins)));
+    volBins[b] += d.vol || 0;
+    dlyBins[b] += d.dlyVol || 0;
+  }
+
+  const maxBinVol = Math.max(...volBins, 1);
+  const maxProfW = chartW * ((mainConfig.vpWidthPct || 18) / 100);
+  const binH = chartH / bins;
+  const thickRatio = (mainConfig.vpThicknessPct || 75) / 100;
+  const alpha = (mainConfig.vpOpacityPct || 55) / 100;
+  const rightEdge = w - PAD.right;
+
+  let pocIdx = 0;
+  for (let i = 1; i < bins; i++) if (volBins[i] > volBins[pocIdx]) pocIdx = i;
+
+  ctx.save();
+  for (let i = 0; i < bins; i++) {
+    const yBottom = padTop + chartH - i * binH;
+    const bh = Math.max(0.8, binH * thickRatio);
+    const yTop = yBottom - (binH + bh) / 2;
+
+    if (mainConfig.showVpvr && volBins[i] > 0) {
+      const bw = (volBins[i] / maxBinVol) * maxProfW;
+      ctx.fillStyle = `rgba(56, 189, 248, ${(alpha * 0.65).toFixed(2)})`;
+      ctx.fillRect(rightEdge - bw, yTop, bw, bh);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(1, alpha + 0.2).toFixed(2)})`;
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(rightEdge - bw, yTop, bw, bh);
+    }
+    if (mainConfig.showDvpvr && dlyBins[i] > 0) {
+      const dbw = (dlyBins[i] / maxBinVol) * maxProfW;
+      ctx.fillStyle = `rgba(0, 255, 102, ${alpha.toFixed(2)})`;
+      ctx.fillRect(rightEdge - dbw, yTop + bh * 0.15, dbw, Math.max(0.6, bh * 0.7));
+    }
+  }
+  if (mainConfig.showVpvr) {
+    const pocY = padTop + chartH - (pocIdx + 0.5) * binH;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = cssVar('--vpvr-border');
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PAD.left, pocY); ctx.lineTo(rightEdge, pocY); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function renderSubplot(id, isBottom) {
+  const cv = document.getElementById(`cv-sub-${id}`);
+  if (!cv) return;
+  const def = SUBPLOT_DEFS.find(d => d.id === id);
+  const cfg = subConfigs[id];
+  const { ctx, w, h } = setupHiDPI(cv);
+  ctx.clearRect(0, 0, w, h);
+
+  const slice = allData.slice(viewStart, viewEnd + 1);
+  if (!slice.length) return;
+
+  const padTop = 20;
+  const padBottom = isBottom ? 20 : 6;
+  const chartW = w - PAD.left - PAD.right;
+  const chartH = h - padTop - padBottom;
+
+  const fullVals = allData.map(d => d[id]);
+  const smaArr = cfg.showSma ? calcSMA(fullVals, cfg.smaPeriod) : null;
+
+  const visVals = [];
+  let minV = 0, maxV = -Infinity;
+  for (let i = viewStart; i <= viewEnd; i++) {
+    const v = fullVals[i];
+    if (v !== null && !isNaN(v)) {
+      visVals.push(v);
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+    if (smaArr && smaArr[i] !== null && smaArr[i] > maxV) maxV = smaArr[i];
+  }
+  if (maxV <= minV) maxV = minV + 1;
+  const baseSpan = maxV - minV;
+  const yMult = yScaleMultipliers[id] || 1.0;
+  const yOff = yPanOffsets[id] || 0;
+  maxV = minV + (baseSpan * 1.08) / yMult + yOff;
+  minV = minV + yOff;
+
+  const totalSlots = slice.length + rightEmptySlots;
+  const getX = idx => PAD.left + ((idx + 0.5) / totalSlots) * chartW;
+  const getY = val => padTop + ((maxV - val) / (maxV - minV)) * chartH;
+
+  drawAxisWithoutHorizontalGrid(ctx, w, h, chartW, chartH, minV, maxV, def.fmt, padTop, padBottom);
+
+  // Column Chart Only (Ledger-Desktop Gorgeous Bar)
+  const baseHex = cfg.color || cssVar(def.colorVar);
+  const stepW = chartW / totalSlots;
+  const barW = Math.max(1.5, stepW * 0.68);
+  const yZero = getY(0);
+
+  for (let i = 0; i < slice.length; i++) {
+    const v = slice[i][id];
+    if (v === null || isNaN(v)) continue;
+    const xLeft = getX(i) - barW / 2;
+    const yVal = getY(v);
+    drawGorgeousBar(ctx, xLeft, Math.min(yVal, yZero), barW, Math.abs(yZero - yVal), baseHex, v >= 0, i, slice.length);
+  }
+
+  // Ledger-Desktop Overlays: Quartile or SD + SMA
+  let activeQStats = null;
+  let activeSdStats = null;
+  if (cfg.overlayMode === 'quartile' && visVals.length) {
+    activeQStats = calcQuartiles([...visVals].sort((a, b) => a - b));
+    drawQuartileOverlay(ctx, w, h, getY, activeQStats, padTop, padBottom);
+  } else if (cfg.overlayMode === 'sd' && visVals.length) {
+    const mean = visVals.reduce((a, b) => a + b, 0) / visVals.length;
+    const sd = Math.sqrt(visVals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / visVals.length);
+    activeSdStats = { mean, p1: mean + sd, m1: mean - sd, p2: mean + 2 * sd, m2: mean - 2 * sd };
+    drawSDOverlay(ctx, w, h, getY, activeSdStats.mean, activeSdStats.p1, activeSdStats.m1, activeSdStats.p2, activeSdStats.m2, padTop, padBottom);
+  }
+
+  if (smaArr) {
+    ctx.save();
+    ctx.strokeStyle = cfg.smaColor;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < slice.length; i++) {
+      const val = smaArr[viewStart + i];
+      if (val === null) continue;
+      const x = getX(i), y = getY(val);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (isBottom) drawXAxisDates(ctx, w, h, slice, getX, padBottom);
+
+  if (hoverIdx >= 0 && hoverIdx < slice.length) {
+    const cx = getX(hoverIdx);
+    const pt = slice[hoverIdx];
+    const absIdx = viewStart + hoverIdx;
+    drawCrosshair(ctx, cx, w, h, hoverPane === id ? hoverY : null, padTop, padBottom);
+    if (hoverPane === id && hoverY !== null) {
+      const valAtY = maxV - ((hoverY - padTop) / chartH) * (maxV - minV);
+      drawYAxisPill(ctx, w, hoverY, def.fmt(valAtY), padTop, padBottom);
+      if (tooltipsEnabled) {
+        const items = [
+          { label: 'Date', val: pt.date, bold: true },
+          { label: def.name, val: def.fmt(pt[id]), color: baseHex, bold: true }
+        ];
+        if (smaArr && smaArr[absIdx] !== null) {
+          items.push({ label: `SMA(${cfg.smaPeriod})`, val: def.fmt(smaArr[absIdx]), color: cfg.smaColor });
+        }
+        if (activeQStats) {
+          items.push({ label: 'Q2 (Med)', val: def.fmt(activeQStats.q2), color: cssVar('--q2-color') });
+          items.push({ label: 'Q1 / Q3', val: `${def.fmt(activeQStats.q1)} / ${def.fmt(activeQStats.q3)}` });
+        } else if (activeSdStats) {
+          items.push({ label: 'AVG', val: def.fmt(activeSdStats.mean), color: cssVar('--sd-ma') });
+          items.push({ label: '±1σ', val: `${def.fmt(activeSdStats.m1)} / ${def.fmt(activeSdStats.p1)}` });
+        }
+        drawWindowFloatingTooltip(ctx, cx, hoverY, w, h, items, baseHex, padTop, padBottom);
+      }
+    }
+    if (isBottom) drawXAxisPill(ctx, w, h, cx, pt.date, padBottom);
+  }
+}
+
+function drawAxisWithoutHorizontalGrid(ctx, w, h, chartW, chartH, minV, maxV, fmt, padTop, padBottom) {
+  ctx.save();
+  ctx.fillStyle = cssVar('--muted');
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textAlign = 'left';
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const ratio = i / ticks;
+    const y = padTop + ratio * chartH;
+    const val = maxV - ratio * (maxV - minV);
+    ctx.fillText(fmt(val), w - PAD.right + 5, y + 3);
+  }
+  ctx.restore();
+}
+
+function fmtShortDate(iso) {
+  if (!iso || typeof iso !== 'string') return '';
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}.${parts[1]}.${parts[0].slice(-2)}`;
+}
+
+function drawXAxisDates(ctx, w, h, slice, getX, padBottom, position = 'bottom') {
+  ctx.save();
+  ctx.fillStyle = cssVar('--muted');
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  const yPos = position === 'top' ? 14 : (h - 5);
+  const maxLabels = Math.max(3, Math.floor((w - PAD.left - PAD.right) / 80));
+  const step = Math.max(1, Math.floor(slice.length / maxLabels));
+  for (let i = 0; i < slice.length; i += step) ctx.fillText(fmtShortDate(slice[i].date), getX(i), yPos);
+  ctx.restore();
+}
+
+function drawQuartileOverlay(ctx, w, h, getY, qStats, padTop, padBottom, includeExtremes = false) {
+  if (!qStats) return;
+  const lines = [
+    { val: qStats.q3, col: cssVar('--q3-color'), label: 'Q3', solid: false },
+    { val: qStats.q2, col: cssVar('--q2-color'), label: 'Q2', solid: false },
+    { val: qStats.mn, col: cssVar('--mn-color'), label: 'Mn', solid: true },
+    { val: qStats.q1, col: cssVar('--q1-color'), label: 'Q1', solid: false }
+  ];
+  if (includeExtremes) {
+    lines.unshift({ val: qStats.q4, col: '#cc5500', label: 'Q4', solid: false });
+    lines.push({ val: qStats.q0, col: '#0b6623', label: 'Q0', solid: false });
+  }
+  ctx.save();
+  lines.forEach(l => {
+    const y = getY(l.val);
+    if (y >= padTop && y <= h - padBottom) {
+      ctx.strokeStyle = l.col;
+      ctx.setLineDash(l.solid ? [] : [3, 2.5]);
+      ctx.lineWidth = l.solid ? 1.4 : 1.7;
+      ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(w - PAD.right, y); ctx.stroke();
+      ctx.fillStyle = l.col;
+      ctx.font = 'bold 9.5px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(l.label, PAD.left + 4, y - 3);
+    }
+  });
+  ctx.restore();
+}
+
+function drawSDOverlay(ctx, w, h, getY, ma, p1, m1, p2, m2, padTop, padBottom) {
+  const cMa = cssVar('--sd-ma'), cPlus = cssVar('--sd-plus'), cMinus = cssVar('--sd-minus');
+  const lines = [
+    { val: p2, col: cPlus,  label: '2σ+' },
+    { val: p1, col: cPlus,  label: '1σ+' },
+    { val: ma, col: cMa,    label: 'AVG' },
+    { val: m1, col: cMinus, label: '1σ-' },
+    { val: m2, col: cMinus, label: '2σ-' }
+  ];
+  ctx.save();
+  ctx.setLineDash([3, 2.5]);
+  ctx.lineWidth = 1.5;
+  lines.forEach(l => {
+    const y = getY(l.val);
+    if (y >= padTop && y <= h - padBottom) {
+      ctx.strokeStyle = l.col;
+      ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(w - PAD.right, y); ctx.stroke();
+      ctx.fillStyle = l.col;
+      ctx.font = 'bold 9.5px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(l.label, w - PAD.right - 5, y - 3);
+    }
+  });
+  ctx.restore();
+}
+
+function drawCrosshair(ctx, x, w, h, y, padTop, padBottom) {
+  ctx.save();
+  ctx.strokeStyle = cssVar('--crosshair');
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, padTop); ctx.lineTo(x, h - padBottom);
+  if (y !== null && y >= padTop && y <= h - padBottom) { ctx.moveTo(PAD.left, y); ctx.lineTo(w - PAD.right, y); }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawYAxisPill(ctx, w, y, text, padTop, padBottom) {
+  const cy = Math.max(padTop + 8, Math.min(ctx.canvas.clientHeight - padBottom - 8, y));
+  ctx.save();
+  ctx.fillStyle = cssVar('--pill-bg');
+  ctx.fillRect(w - PAD.right + 1, cy - 8, PAD.right - 2, 16);
+  ctx.fillStyle = cssVar('--pill-text');
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, w - PAD.right + 5, cy + 3);
+  ctx.restore();
+}
+
+function drawXAxisPill(ctx, w, h, x, text, padBottom, position = 'bottom') {
+  ctx.save();
+  const label = fmtShortDate(text);
+  const bw = 62;
+  const bx = Math.max(PAD.left, Math.min(w - PAD.right - bw, x - bw / 2));
+  const by = position === 'top' ? 3 : (h - padBottom + 2);
+  ctx.fillStyle = cssVar('--pill-bg');
+  ctx.fillRect(bx, by, bw, 16);
+  ctx.fillStyle = cssVar('--pill-text');
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, bx + bw / 2, by + 11);
+  ctx.restore();
+}
+
+function drawWindowFloatingTooltip(ctx, x, y, w, h, itemsOrCols, borderColor, padTop = PAD.top, padBottom = PAD.bottom) {
+  const hasExplicitCols = itemsOrCols && !Array.isArray(itemsOrCols) && Array.isArray(itemsOrCols.left);
+  const items = hasExplicitCols ? [...itemsOrCols.left, ...(itemsOrCols.right || [])] : itemsOrCols;
+  if (!items || !items.length) return;
+  ctx.save();
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'bright';
+  const bg = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.97)';
+  const textMuted = isDark ? '#94a3b8' : '#64748b';
+
+  const availableH = h - padTop - padBottom;
+  const rowH = 16;
+  const singleColH = items.length * rowH + 14;
+  const useDoubleColumn = hasExplicitCols
+    ? (itemsOrCols.right && itemsOrCols.right.length > 0)
+    : (items.length >= 4 && (singleColH > availableH || availableH < 170));
+
+  let boxW = 0, boxH = 0, col1W = 0, col2W = 0, colGap = 14;
+  let numRows = items.length, col1Items = items, col2Items = [];
+
+  if (useDoubleColumn) {
+    if (hasExplicitCols) {
+      col1Items = itemsOrCols.left;
+      col2Items = itemsOrCols.right;
+      numRows = Math.max(col1Items.length, col2Items.length);
+    } else {
+      numRows = Math.ceil(items.length / 2);
+      col1Items = items.slice(0, numRows);
+      col2Items = items.slice(numRows);
+    }
+    let c1L = 0, c1V = 0, c2L = 0, c2V = 0;
+    col1Items.forEach(it => {
+      ctx.font = '600 10px -apple-system, sans-serif'; c1L = Math.max(c1L, ctx.measureText(it.label + ':').width);
+      ctx.font = (it.bold ? 'bold 10.5px' : '600 10.5px') + ' monospace'; c1V = Math.max(c1V, ctx.measureText(it.val).width);
+    });
+    col1W = c1L + c1V + 16;
+    col2Items.forEach(it => {
+      ctx.font = '600 10px -apple-system, sans-serif'; c2L = Math.max(c2L, ctx.measureText(it.label + ':').width);
+      ctx.font = (it.bold ? 'bold 10.5px' : '600 10.5px') + ' monospace'; c2V = Math.max(c2V, ctx.measureText(it.val).width);
+    });
+    col2W = c2L + c2V + 16;
+    boxW = Math.max(210, col1W + col2W + colGap + 16);
+    boxH = numRows * rowH + 14;
+  } else {
+    let maxLW = 0, maxVW = 0;
+    items.forEach(it => {
+      ctx.font = '600 10.5px -apple-system, sans-serif'; maxLW = Math.max(maxLW, ctx.measureText(it.label + ':').width);
+      ctx.font = (it.bold ? 'bold 11px' : '600 11px') + ' monospace'; maxVW = Math.max(maxVW, ctx.measureText(it.val).width);
+    });
+    boxW = Math.max(130, maxLW + maxVW + 28);
+    boxH = items.length * rowH + 14;
+  }
+
+  let boxX = x + 14;
+  if (boxX + boxW > w - PAD.right) boxX = x - boxW - 14;
+  if (boxX < PAD.left) boxX = PAD.left + 6;
+  let boxY = y - boxH / 2;
+  if (boxY < padTop + 2) boxY = padTop + 2;
+  if (boxY + boxH > h - padBottom - 2) boxY = Math.max(padTop + 2, h - padBottom - boxH - 2);
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = borderColor || '#38bdf8';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  if (useDoubleColumn) {
+    col1Items.forEach((it, idx) => {
+      const itemY = boxY + 14 + idx * rowH;
+      ctx.fillStyle = textMuted; ctx.font = '600 10px -apple-system, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(it.label + ':', boxX + 8, itemY);
+      ctx.fillStyle = it.color || (isDark ? '#f8fafc' : '#0f172a');
+      ctx.font = (it.bold ? 'bold 10.5px' : '600 10.5px') + ' monospace'; ctx.textAlign = 'right';
+      ctx.fillText(it.val, boxX + 8 + col1W - 6, itemY);
+    });
+    const dividerX = boxX + 8 + col1W + (colGap / 2) - 4;
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(dividerX, boxY + 6); ctx.lineTo(dividerX, boxY + boxH - 6); ctx.stroke();
+
+    const col2StartX = dividerX + (colGap / 2) + 4;
+    col2Items.forEach((it, idx) => {
+      const itemY = boxY + 14 + idx * rowH;
+      ctx.fillStyle = textMuted; ctx.font = '600 10px -apple-system, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(it.label + ':', col2StartX, itemY);
+      ctx.fillStyle = it.color || (isDark ? '#f8fafc' : '#0f172a');
+      ctx.font = (it.bold ? 'bold 10.5px' : '600 10.5px') + ' monospace'; ctx.textAlign = 'right';
+      ctx.fillText(it.val, boxX + boxW - 8, itemY);
+    });
+  } else {
+    items.forEach((it, idx) => {
+      const itemY = boxY + 14 + idx * rowH;
+      ctx.fillStyle = textMuted; ctx.font = '600 10.5px -apple-system, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(it.label + ':', boxX + 10, itemY);
+      ctx.fillStyle = it.color || (isDark ? '#f8fafc' : '#0f172a');
+      ctx.font = (it.bold ? 'bold 11px' : '600 11px') + ' monospace'; ctx.textAlign = 'right';
+      ctx.fillText(it.val, boxX + boxW - 10, itemY);
+    });
+  }
+  ctx.restore();
+}
+
+function toggleTooltips() {
+  tooltipsEnabled = !tooltipsEnabled;
+  const btn = document.getElementById('btn-tooltips-toggle');
+  if (btn) {
+    btn.textContent = tooltipsEnabled ? '💬 Tooltips: ON' : '💬 Tooltips: OFF';
+    btn.style.borderColor = tooltipsEnabled ? '#10b981' : 'var(--border)';
+    btn.style.color = tooltipsEnabled ? '#10b981' : 'var(--muted)';
+  }
+  renderAll();
+}
+
+function updateSlimRibbon() {
+  if (!allData.length) return;
+  const idx = (hoverIdx >= 0 && viewStart + hoverIdx <= viewEnd) ? viewStart + hoverIdx : viewEnd;
+  const d = allData[idx];
+  if (!d) return;
+  document.getElementById('sr-date').textContent = d.date;
+  document.getElementById('sr-open').textContent = d.open.toFixed(2);
+  document.getElementById('sr-high').textContent = d.high.toFixed(2);
+  document.getElementById('sr-low').textContent = d.low.toFixed(2);
+  document.getElementById('sr-close').textContent = d.close.toFixed(2);
+  document.getElementById('sr-vol').textContent = fmtCompact(d.vol);
+  document.getElementById('sr-dly').textContent = fmtCompact(d.dlyVol);
+  document.getElementById('sr-dlypct').textContent = d.dlyPct.toFixed(2) + '%';
+  document.getElementById('sr-trades').textContent = fmtCompact(d.trades);
+  document.getElementById('sr-tr').textContent = d.tradeRatio.toFixed(2);
+}
+
+// =========================================================
+// 8. MOUSE & TOUCH EVENTS
+// =========================================================
+function getPaneDataSpan(paneKey) {
+  if (!allData.length) return 10;
+  const vis = allData.slice(viewStart, viewEnd + 1);
+  if (!vis.length) return 10;
+  if (paneKey === 'main') {
+    let mn = Infinity, mx = -Infinity;
+    vis.forEach(d => { if (d.low < mn) mn = d.low; if (d.high > mx) mx = d.high; });
+    return (mx - mn) || 10;
+  }
+  let mn = 0, mx = -Infinity;
+  vis.forEach(d => { const v = d[paneKey]; if (v !== null && !isNaN(v)) { if (v < mn) mn = v; if (v > mx) mx = v; } });
+  return (mx - mn) || 10;
+}
+
+function attachCanvasEvents(canvas, paneId) {
+  canvas.addEventListener('mousemove', e => {
+    if (!allData.length) return;
+    if (isYDragging || isXDragging || isSplitterDragging || isPanning) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const chartW = rect.width - PAD.left - PAD.right;
+
+    // Cursor hints for TradingView-style axis dragging
+    if (x >= rect.width - PAD.right) {
+      canvas.style.cursor = 'ns-resize';
+    } else if ((y >= rect.height - 22 || (paneId === 'main' && y <= 22)) && x >= PAD.left) {
+      canvas.style.cursor = 'ew-resize';
+    } else {
+      canvas.style.cursor = 'crosshair';
+    }
+
+    if (shiftZoomStart !== null) { shiftZoomEnd = x; renderAll(); return; }
+
+    const len = viewEnd - viewStart + 1;
+    const totalSlots = len + rightEmptySlots;
+    const rawIdx = Math.floor(((x - PAD.left) / chartW) * totalSlots);
+    hoverIdx = (rawIdx >= 0 && rawIdx < len) ? rawIdx : -1;
+    hoverPane = paneId;
+    hoverY = y;
+    renderAll();
+  });
+
+  canvas.addEventListener('mouseleave', () => { hoverIdx = -1; hoverPane = null; hoverY = null; renderAll(); });
+
+  canvas.addEventListener('mousedown', e => {
+    if (!allData.length) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const chartW = rect.width - PAD.left - PAD.right;
+
+    // 1. Right Y-axis drag -> scale & pan Y-axis
+    if (x >= rect.width - PAD.right) {
+      isYDragging = true;
+      yDragPaneKey = paneId;
+      yDragStartY = e.clientY;
+      yDragStartMultiplier = yScaleMultipliers[paneId] || 1.0;
+      yDragStartPan = yPanOffsets[paneId] || 0;
+      document.body.style.cursor = 'ns-resize';
+      return;
+    }
+
+    // 2. Top or Bottom X-axis drag -> horizontal zoom in/out
+    if ((y >= rect.height - 22 || (paneId === 'main' && y <= 22)) && x >= PAD.left && x < rect.width - PAD.right) {
+      isXDragging = true;
+      xDragStartX = e.clientX;
+      xDragStartRange = viewEnd - viewStart;
+      const xRel = Math.max(0, Math.min(chartW, x - PAD.left));
+      xDragStartRatio = chartW > 0 ? (xRel / chartW) : 0.5;
+      xDragAnchorIndex = Math.round(viewStart + xDragStartRatio * xDragStartRange);
+      document.body.style.cursor = 'ew-resize';
+      return;
+    }
+
+    // 3. Shift+Drag marquee zoom or 2D Chart Drag (Left-Right & Up-Down)
+    if (e.shiftKey) {
+      shiftZoomStart = x;
+      shiftZoomEnd = x;
+    } else {
+      isPanning = true;
+      dragActivePaneKey = paneId;
+      panStartX = e.clientX;
+      panStartY = e.clientY;
+      panStartViewStart = viewStart;
+      panStartViewEnd = viewEnd;
+      dragStartRightSlots = rightEmptySlots;
+      dragStartPan = yPanOffsets[paneId] || 0;
+      dragMode = null;
+      document.body.style.cursor = 'grabbing';
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isPanning) isPanning = false;
+    if (shiftZoomStart !== null && shiftZoomEnd !== null) {
+      const cv = document.getElementById('cv-main');
+      const chartW = cv.clientWidth - PAD.left - PAD.right;
+      const len = viewEnd - viewStart + 1;
+      const totalSlots = len + rightEmptySlots;
+      const i1 = Math.floor(((Math.min(shiftZoomStart, shiftZoomEnd) - PAD.left) / chartW) * totalSlots);
+      const i2 = Math.floor(((Math.max(shiftZoomStart, shiftZoomEnd) - PAD.left) / chartW) * totalSlots);
+      if (i2 - i1 >= 5) {
+        viewEnd = Math.min(allData.length - 1, viewStart + i2);
+        viewStart = Math.max(0, viewStart + i1);
+      }
+      shiftZoomStart = null; shiftZoomEnd = null;
+      renderAll();
+    }
+  });
+
+  canvas.addEventListener('wheel', e => {
+    if (!allData.length) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const chartW = rect.width - PAD.left - PAD.right;
+    const xRel = Math.max(0, Math.min(chartW, mouseX - PAD.left));
+    const cursorRatio = xRel / chartW;
+
+    const currentRange = viewEnd - viewStart;
+    const zoomFactor = e.deltaY < 0 ? 0.8 : 1.25;
+    let newRange = Math.round(currentRange * zoomFactor);
+    newRange = Math.max(10, Math.min(allData.length - 1, newRange));
+
+    const centerIdx = viewStart + cursorRatio * currentRange;
+    let newStart = Math.round(centerIdx - cursorRatio * newRange);
+    let newEnd = newStart + newRange;
+
+    if (newStart < 0) { newStart = 0; newEnd = Math.min(allData.length - 1, newRange); }
+    if (newEnd >= allData.length) { newEnd = allData.length - 1; newStart = Math.max(0, newEnd - newRange); }
+
+    viewStart = newStart;
+    viewEnd = newEnd;
+    renderAll();
+  }, { passive: false });
+}
+
+// =========================================================
+// 9. MODALS & SETTINGS HANDLERS
+// =========================================================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'bright' : 'dark');
+  document.getElementById('btn-theme').textContent = isDark ? '🌙 Dark Mode' : '☀ Bright Mode';
+  rebuildSubplotsDOM();
+  renderAll();
+}
+
+function openChartSettingsModal() {
+  document.getElementById('pt-candle').classList.toggle('selected', mainConfig.chartType === 'candle');
+  document.getElementById('pt-bar').classList.toggle('selected', mainConfig.chartType === 'bar');
+  document.getElementById('bull-color-input').value = mainConfig.bullColor || cssVar('--bull-color');
+  document.getElementById('bear-color-input').value = mainConfig.bearColor || cssVar('--bear-color');
+  renderAdjustmentsList();
+  previewAdjFactor();
+  openModal('chart-settings-modal');
+}
+
+function openPriceIndicatorsModal() {
+  document.getElementById('price-quartile-on').checked = mainConfig.showQuartile;
+  document.getElementById('vpvr-on').checked = mainConfig.showVpvr;
+  document.getElementById('dvpvr-on').checked = mainConfig.showDvpvr;
+  document.getElementById('vp-bins-input').value = mainConfig.vpBins;
+  document.getElementById('vp-bins-val').textContent = mainConfig.vpBins;
+  document.getElementById('vp-width-input').value = mainConfig.vpWidthPct;
+  document.getElementById('vp-width-val').textContent = mainConfig.vpWidthPct + '%';
+  document.getElementById('vp-thick-input').value = mainConfig.vpThicknessPct;
+  document.getElementById('vp-thick-val').textContent = mainConfig.vpThicknessPct + '%';
+  document.getElementById('vp-opacity-input').value = mainConfig.vpOpacityPct;
+  document.getElementById('vp-opacity-val').textContent = mainConfig.vpOpacityPct + '%';
+  openModal('price-indicators-modal');
+}
+
+function setPriceChartType(t) {
+  mainConfig.chartType = t;
+  document.getElementById('pt-candle').classList.toggle('selected', t === 'candle');
+  document.getElementById('pt-bar').classList.toggle('selected', t === 'bar');
+  renderAll();
+}
+
+function updatePriceColors() {
+  mainConfig.bullColor = document.getElementById('bull-color-input').value;
+  mainConfig.bearColor = document.getElementById('bear-color-input').value;
+  renderAll();
+}
+
+function syncMainIndicatorsFromModal() {
+  mainConfig.showQuartile = document.getElementById('price-quartile-on').checked;
+  mainConfig.showVpvr = document.getElementById('vpvr-on').checked;
+  mainConfig.showDvpvr = document.getElementById('dvpvr-on').checked;
+  mainConfig.vpBins = parseInt(document.getElementById('vp-bins-input').value, 10) || 60;
+  mainConfig.vpWidthPct = parseInt(document.getElementById('vp-width-input').value, 10) || 18;
+  mainConfig.vpThicknessPct = parseInt(document.getElementById('vp-thick-input').value, 10) || 75;
+  mainConfig.vpOpacityPct = parseInt(document.getElementById('vp-opacity-input').value, 10) || 55;
+  document.getElementById('vp-bins-val').textContent = mainConfig.vpBins;
+  document.getElementById('vp-width-val').textContent = mainConfig.vpWidthPct + '%';
+  document.getElementById('vp-thick-val').textContent = mainConfig.vpThicknessPct + '%';
+  document.getElementById('vp-opacity-val').textContent = mainConfig.vpOpacityPct + '%';
+  renderAll();
+}
+
+function openSubplotsModal() { renderSubplotsModalList(); openModal('subplots-modal'); }
+
+function renderSubplotsModalList() {
+  const el = document.getElementById('subplots-modal-list');
+  document.getElementById('sub-modal-counter').textContent = `${activeSubplots.length} / 5 selected`;
+  el.innerHTML = SUBPLOT_DEFS.map(def => {
+    const idx = activeSubplots.indexOf(def.id);
+    const checked = idx !== -1;
+    return `
+      <div class="sub-item-row">
+        <label class="row-gap" style="cursor:pointer;font-weight:700;">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSubplotActive('${def.id}', this.checked)" />
+          <span>${def.name}</span>
+        </label>
+        <div class="row-gap">
+          <button class="btn-action" style="padding:3px 7px;" ${!checked || idx === 0 ? 'disabled' : ''} onclick="moveSubplot('${def.id}', -1)">▲</button>
+          <button class="btn-action" style="padding:3px 7px;" ${!checked || idx === activeSubplots.length - 1 ? 'disabled' : ''} onclick="moveSubplot('${def.id}', 1)">▼</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleSubplotActive(id, checked) {
+  if (checked) {
+    if (!activeSubplots.includes(id) && activeSubplots.length < 5) activeSubplots.push(id);
+  } else {
+    activeSubplots = activeSubplots.filter(x => x !== id);
+  }
+  renderSubplotsModalList();
+  rebuildSubplotsDOM();
+  renderAll();
+}
+
+function moveSubplot(id, dir) {
+  const i = activeSubplots.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= activeSubplots.length) return;
+  [activeSubplots[i], activeSubplots[j]] = [activeSubplots[j], activeSubplots[i]];
+  renderSubplotsModalList();
+  rebuildSubplotsDOM();
+  renderAll();
+}
+
+function openSubSettingsModal(id) {
+  editingSubId = id;
+  const def = SUBPLOT_DEFS.find(d => d.id === id);
+  const cfg = subConfigs[id];
+  document.getElementById('sub-settings-title').textContent = `${def.name} — Subplot Settings`;
+  document.getElementById('sub-color-input').value = cfg.color || cssVar(def.colorVar);
+  document.getElementById('sub-ov-sd').checked = cfg.overlayMode === 'sd';
+  document.getElementById('sub-ov-quartile').checked = cfg.overlayMode === 'quartile';
+  document.getElementById('sub-sma-on').checked = cfg.showSma;
+  document.getElementById('sub-sma-period').value = cfg.smaPeriod;
+  document.getElementById('sub-sma-color').value = cfg.smaColor;
+  document.getElementById('sub-sma-controls').style.display = cfg.showSma ? 'flex' : 'none';
+  openModal('sub-settings-modal');
+}
+
+function updateSubColor(val) { if (editingSubId) { subConfigs[editingSubId].color = val; rebuildSubplotsDOM(); renderAll(); } }
+function onSubOverlayToggle(mode, checked) {
+  if (!editingSubId) return;
+  subConfigs[editingSubId].overlayMode = checked ? mode : 'none';
+  document.getElementById('sub-ov-sd').checked = subConfigs[editingSubId].overlayMode === 'sd';
+  document.getElementById('sub-ov-quartile').checked = subConfigs[editingSubId].overlayMode === 'quartile';
+  renderAll();
+}
+function onSubSmaToggle(checked) {
+  if (!editingSubId) return;
+  subConfigs[editingSubId].showSma = checked;
+  document.getElementById('sub-sma-controls').style.display = checked ? 'flex' : 'none';
+  renderAll();
+}
+function onSubSmaPeriod(val) { if (editingSubId) { subConfigs[editingSubId].smaPeriod = Math.max(2, Math.min(500, parseInt(val, 10) || 20)); renderAll(); } }
+function onSubSmaColor(val) { if (editingSubId) { subConfigs[editingSubId].smaColor = val; renderAll(); } }
+
+function toggleMaximizePane(paneId) {
+  maximizedPane = (maximizedPane === paneId) ? null : paneId;
+  const mainPane = document.getElementById('mw-price-card');
+  const subsWrap = document.getElementById('subwindows-container');
+  const splitter = document.getElementById('main-sub-splitter');
+  if (maximizedPane === 'main') {
+    mainPane.style.display = 'flex'; subsWrap.style.display = 'none'; splitter.style.display = 'none';
+  } else if (maximizedPane) {
+    mainPane.style.display = 'none'; splitter.style.display = 'none'; subsWrap.style.display = 'flex';
+  } else {
+    mainPane.style.display = 'flex';
+    if (activeSubplots.length > 0) { splitter.style.display = 'flex'; subsWrap.style.display = 'flex'; }
+  }
+  rebuildSubplotsDOM();
+  renderAll();
+}
+
+// Global mousemove & mouseup for Y-axis drag, X-axis drag, and individual splitter drag
+function handleSplitterMove(clientY) {
+  const dy = clientY - splitterStartY;
+  const newAboveH = Math.max(60, abovePaneInitialH + dy);
+  abovePaneEl.style.height = `${newAboveH}px`;
+  abovePaneEl.style.minHeight = `${Math.min(60, newAboveH)}px`;
+  if (abovePaneKey) customPaneHeights[abovePaneKey] = newAboveH;
+  renderAll();
+}
+
+window.addEventListener('touchmove', e => {
+  if (isSplitterDragging && abovePaneEl && e.touches && e.touches.length) {
+    handleSplitterMove(e.touches[0].clientY);
+  }
+}, { passive: true });
+
+window.addEventListener('touchend', () => {
+  if (isSplitterDragging) {
+    isSplitterDragging = false;
+    document.body.style.cursor = '';
+  }
+});
+
+window.addEventListener('mousemove', e => {
+  if (isSplitterDragging && abovePaneEl) {
+    handleSplitterMove(e.clientY);
+    return;
+  }
+
+  if (isYDragging && yDragPaneKey) {
+    const dy = yDragStartY - e.clientY;
+    const scaleChange = 1 + (dy / 140);
+    yScaleMultipliers[yDragPaneKey] = Math.max(0.15, Math.min(8.0, yDragStartMultiplier * scaleChange));
+    const spanVal = getPaneDataSpan(yDragPaneKey);
+    yPanOffsets[yDragPaneKey] = yDragStartPan + (dy / 220) * spanVal;
+    renderAll();
+    return;
+  }
+
+  if (isXDragging && allData.length) {
+    const deltaX = e.clientX - xDragStartX;
+    const zoomFactor = Math.pow(0.992, deltaX);
+    const total = allData.length;
+    let newRange = Math.max(8, Math.min(total - 1, Math.round(xDragStartRange * zoomFactor)));
+    let newStart = Math.round(xDragAnchorIndex - xDragStartRatio * newRange);
+    let newEnd = newStart + newRange;
+    if (newStart < 0) { newStart = 0; newEnd = Math.min(total - 1, newRange); }
+    if (newEnd >= total) { newEnd = total - 1; newStart = Math.max(0, newEnd - newRange); }
+    viewStart = newStart;
+    viewEnd = newEnd;
+    renderAll();
+    return;
+  }
+
+  if (isPanning && allData.length) {
+    const totalDx = e.clientX - panStartX;
+    const totalDy = e.clientY - panStartY;
+
+    if (!dragMode && Math.hypot(totalDx, totalDy) > 4) {
+      if (Math.abs(totalDx) >= Math.abs(totalDy) * 1.05) {
+        dragMode = 'horizontal';
+        document.body.style.cursor = 'grabbing';
+      } else {
+        dragMode = 'vertical';
+        document.body.style.cursor = 'ns-resize';
+      }
+    }
+
+    if (dragMode === 'horizontal') {
+      const stackRect = document.getElementById('chart-stack').getBoundingClientRect();
+      const chartW = Math.max(100, stackRect.width - PAD.left - PAD.right);
+      const range = panStartViewEnd - panStartViewStart;
+      const totalSlots = range + 1 + dragStartRightSlots;
+      const deltaBars = Math.round((totalDx / chartW) * totalSlots);
+      const maxRightSlots = Math.max(60, Math.round(range * 1.2));
+
+      let newStart = panStartViewStart;
+      let newEnd = panStartViewEnd;
+      let newRightSlots = dragStartRightSlots;
+
+      if (deltaBars > 0) {
+        // Dragging RIGHT: first pull rightEmptySlots back toward 0, then pan into older history
+        const pull = Math.min(dragStartRightSlots, deltaBars);
+        newRightSlots = dragStartRightSlots - pull;
+        const rem = deltaBars - pull;
+        newStart = panStartViewStart - rem;
+        newEnd = panStartViewEnd - rem;
+        if (newStart < 0) { newStart = 0; newEnd = Math.min(allData.length - 1, range); }
+      } else if (deltaBars < 0) {
+        // Dragging LEFT: pan forward toward latest bar, then expand rightEmptySlots
+        const push = -deltaBars;
+        newStart = panStartViewStart + push;
+        newEnd = panStartViewEnd + push;
+        if (newEnd > allData.length - 1) {
+          const overflow = newEnd - (allData.length - 1);
+          newEnd = allData.length - 1;
+          newStart = Math.max(0, newEnd - range);
+          newRightSlots = Math.min(maxRightSlots, dragStartRightSlots + overflow);
+        }
+      }
+
+      viewStart = newStart;
+      viewEnd = newEnd;
+      rightEmptySlots = Math.max(0, newRightSlots);
+      renderAll();
+      return;
+    }
+
+    if (dragMode === 'vertical' && dragActivePaneKey) {
+      const cardEl = document.getElementById(dragActivePaneKey === 'main' ? 'mw-price-card' : `sub-pane-${dragActivePaneKey}`);
+      const cardH = Math.max(60, (cardEl ? cardEl.clientHeight : 200) - PAD.top - PAD.bottom);
+      const spanVal = getPaneDataSpan(dragActivePaneKey);
+      const yMult = yScaleMultipliers[dragActivePaneKey] || 1.0;
+      yPanOffsets[dragActivePaneKey] = dragStartPan + (totalDy / cardH) * (spanVal / yMult);
+      renderAll();
+      return;
+    }
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  if (isSplitterDragging || isYDragging || isXDragging || isPanning) {
+    isSplitterDragging = false;
+    isYDragging = false;
+    isXDragging = false;
+    isPanning = false;
+    dragMode = null;
+    document.body.style.cursor = '';
+  }
+});
+
+// =========================================================
+// 10. BOOTSTRAP
+// =========================================================
+(function init() {
+  attachCanvasEvents(document.getElementById('cv-main'), 'main');
+  rebuildSubplotsDOM();
+  window.addEventListener('resize', () => { updateChartPaneHeights(); renderAll(); });
+
+  refreshSavedFiles().then(() => {
+    const sel = document.getElementById('saved-files-select');
+    const urlSym = (new URLSearchParams(window.location.search).get('symbol') || '').trim().toUpperCase();
+    if (urlSym && sel.options.length > 1) {
+      for (let i = 1; i < sel.options.length; i++) {
+        if (sel.options[i].value.toUpperCase().startsWith(urlSym)) {
+          sel.selectedIndex = i;
+          loadSavedFile(sel.value);
+          return;
+        }
+      }
+    }
+    if (sel.options.length > 1) {
+      sel.selectedIndex = 1;
+      loadSavedFile(sel.value);
+    }
+  });
+})();
+</script>
+</body>
+</html>

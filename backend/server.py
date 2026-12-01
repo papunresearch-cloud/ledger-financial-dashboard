@@ -10,7 +10,7 @@ import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 BACKEND_DIR = Path(__file__).resolve().parent
 if str(BACKEND_DIR) not in sys.path:
@@ -18,6 +18,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from screener_downloader import ScreenerDownloadError, download_company_workbook
 from company_research import CompanyResearchError, gather_company_about, load_env_setting
+from pv_drive_service import pv_list_files, pv_load_file, pv_check_file, pv_save_merged, pv_save_adjustments
 
 APP_DIR = Path(__file__).resolve().parents[1]
 DIST_DIR = APP_DIR / "dist"
@@ -95,6 +96,29 @@ class LocalAppHandler(BaseHTTPRequestHandler):
                 return self._send_json(200, data)
             except Exception as e:
                 return self._send_json(500, {"detail": f"Error fetching chart data: {str(e)}"})
+        if parsed.path == "/api/pv/files":
+            try:
+                return self._send_json(200, pv_list_files())
+            except Exception as e:
+                return self._send_json(500, {"error": str(e)})
+        if parsed.path == "/api/pv/load":
+            fname = parse_qs(parsed.query).get("file", [""])[0]
+            if not fname:
+                return self._send_json(400, {"error": "Missing file parameter"})
+            try:
+                return self._send_json(200, pv_load_file(fname))
+            except FileNotFoundError as e:
+                return self._send_json(404, {"error": str(e)})
+            except Exception as e:
+                return self._send_json(500, {"error": str(e)})
+        if parsed.path == "/api/pv/check-file":
+            fname = parse_qs(parsed.query).get("file", [""])[0]
+            if not fname:
+                return self._send_json(400, {"error": "Missing file parameter"})
+            try:
+                return self._send_json(200, pv_check_file(fname))
+            except Exception as e:
+                return self._send_json(500, {"error": str(e)})
         if parsed.path.startswith("/api/"):
             return self._send_json(404, {"detail": "API route not found."})
         if not DIST_DIR.exists():
@@ -121,7 +145,7 @@ class LocalAppHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlsplit(self.path).path
-        if route not in ("/api/download", "/api/about-sources", "/api/about-ai"):
+        if route not in ("/api/download", "/api/about-sources", "/api/about-ai", "/api/pv/save-merged", "/api/pv/save-adjustments"):
             return self._send_json(404, {"detail": "API route not found."})
         origin = self.headers.get("Origin")
         host = self.headers.get("Host", "")
@@ -159,6 +183,30 @@ class LocalAppHandler(BaseHTTPRequestHandler):
 
         if route == "/api/about-ai":
             return self._send_json(200, {"disabled": True, "detail": "AI synthesis disabled."})
+
+        if route == "/api/pv/save-merged":
+            try:
+                res = pv_save_merged(
+                    str(body.get("filename", "MERGED")),
+                    str(body.get("mode", "update")),
+                    list(body.get("headers", [])),
+                    list(body.get("rows", [])),
+                )
+                return self._send_json(200, res)
+            except Exception as exc:
+                traceback.print_exc()
+                return self._send_json(500, {"error": str(exc)})
+
+        if route == "/api/pv/save-adjustments":
+            try:
+                res = pv_save_adjustments(
+                    str(body.get("filename", "")),
+                    list(body.get("adjustments", [])),
+                )
+                return self._send_json(200, res)
+            except Exception as exc:
+                traceback.print_exc()
+                return self._send_json(500, {"error": str(exc)})
 
         try:
             code = str(body.get("code", "")).strip()

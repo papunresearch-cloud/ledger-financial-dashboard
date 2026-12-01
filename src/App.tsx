@@ -508,6 +508,15 @@ function App() {
     { key: 'holding', label: 'Holding-%', icon: PieChart },
     { key: 'tables', label: 'Data Sheet', icon: FileSpreadsheet },
   ]
+  const openPriceVolChart = () => {
+    const sym = (activeCode || data?.companyName || '').trim()
+    const q = sym ? `?symbol=${encodeURIComponent(sym)}` : ''
+    window.open(
+      `/price-volume-chart.html${q}`,
+      'CloudPriceVolumeChart',
+      'popup=yes,width=1360,height=860,menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes'
+    )
+  }
   const themeClass = data ? (theme === 'bright' ? 'theme-bright' : 'theme-dark') : ''
   return <div className={`app-shell ${data?.mode === 'bank' ? 'bank-theme' : data ? 'company-theme' : ''} ${themeClass}`}>
     <header className="topbar">
@@ -522,6 +531,15 @@ function App() {
         >
           <CircleHelp size={16} />
           <span>Data Checks</span>
+        </button>
+        <button
+          type="button"
+          className="button plot-ribbon-button"
+          onClick={openPriceVolChart}
+          title="Open Price-Volume Chart Studio (Google Drive)"
+        >
+          <TrendingUp size={16} />
+          <span>PRICE-VOL</span>
         </button>
         {data && <>
         <button
@@ -861,7 +879,7 @@ function App() {
           <span className="foot-caps">Annual trends <b className="foot-dot">·</b> Quarterly movements <b className="foot-dot">·</b> Advanced ratios <b className="foot-dot">·</b> Peer Medians</span>
         </div>
       </section> : <>
-        <section className="company-banner"><div className="company-title-wrap"><div className="company-icon">{data.companyName.slice(0,1).toUpperCase()}</div><div><div className="hero-kicker"><span className="status-pulse"/> {data.mode === 'bank' ? 'BANK ANALYSIS' : 'NON-BANK ANALYSIS'} <span className="title-divider">/</span> {data.annual[0]?.period} — {data.annual.at(-1)?.period}</div><h1>{data.companyName}</h1><p className="muted">Source: {data.sourceFileName}{data.faceValue !== null ? ` · Face value ₹${compact(data.faceValue)}` : ''}</p></div></div><div className="company-actions"><button type="button" className="button plot-ribbon-button" onClick={() => setPlotModalOpen(true)} title={`Open Interactive Stock Plot for ${activeCode || data.companyName}`}><TrendingUp size={15}/> PLOT</button>{screenerUrl && <a href={screenerUrl} target="_blank" rel="noopener noreferrer" className="button screener-ribbon-button" title={`Open ${activeCode || data.companyName} directly in Screener.in`}><ExternalLink size={15}/> SCREENER.IN</a>}<button className="button button-soft" onClick={reset}><RefreshCw size={15}/> New workbook</button><button className="button button-danger-soft" onClick={reset}><Trash2 size={15}/> Clear</button></div></section>
+        <section className="company-banner"><div className="company-title-wrap"><div className="company-icon">{data.companyName.slice(0,1).toUpperCase()}</div><div><div className="hero-kicker"><span className="status-pulse"/> {data.mode === 'bank' ? 'BANK ANALYSIS' : 'NON-BANK ANALYSIS'} <span className="title-divider">/</span> {data.annual[0]?.period} — {data.annual.at(-1)?.period}</div><h1>{data.companyName}</h1><p className="muted">Source: {data.sourceFileName}{data.faceValue !== null ? ` · Face value ₹${compact(data.faceValue)}` : ''}</p></div></div><div className="company-actions"><button type="button" className="button plot-ribbon-button" onClick={() => setPlotModalOpen(true)} title={`Open Interactive Stock Plot for ${activeCode || data.companyName}`}><TrendingUp size={15}/> PLOT</button><button type="button" className="button plot-ribbon-button" onClick={openPriceVolChart} title={`Open Price-Volume Chart for ${activeCode || data.companyName}`}><TrendingUp size={15}/> PRICE-VOL</button>{screenerUrl && <a href={screenerUrl} target="_blank" rel="noopener noreferrer" className="button screener-ribbon-button" title={`Open ${activeCode || data.companyName} directly in Screener.in`}><ExternalLink size={15}/> SCREENER.IN</a>}<button className="button button-soft" onClick={reset}><RefreshCw size={15}/> New workbook</button><button className="button button-danger-soft" onClick={reset}><Trash2 size={15}/> Clear</button></div></section>
         <nav className="section-nav" aria-label="Analysis sections">{sections.map(({key,label,icon:Icon})=><button key={key} className={section===key?'active':''} onClick={()=>setSection(key)}><Icon size={16}/>{label}{section===key&&<span className="nav-active-mark"/>}</button>)}</nav>
         {data.mode === 'bank' ? (
           <>
